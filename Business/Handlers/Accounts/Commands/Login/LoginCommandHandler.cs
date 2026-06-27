@@ -33,12 +33,14 @@ public class LoginCommandHandler(
             await accountRepository.GetAsync(x =>
                 x.Username == request.Username && x.AccountStatus == AccountStatus.Active);
 
+        // Use one generic message for both "no account" and "wrong password" to
+        // avoid leaking which usernames exist (account enumeration).
         if (account == null)
-            throw new ApplicationException(Messages.AccountNotFound);
+            throw new ApplicationException(Messages.InvalidCredentials);
 
         var isPasswordMatch = BCrypt.Net.BCrypt.Verify(request.Password, account!.Password);
         if (!isPasswordMatch)
-            throw new ApplicationException(Messages.PasswordError);
+            throw new ApplicationException(Messages.InvalidCredentials);
 
 
         if (account!.TwoFactorEnabled)

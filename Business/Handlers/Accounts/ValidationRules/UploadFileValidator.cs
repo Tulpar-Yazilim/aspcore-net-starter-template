@@ -10,9 +10,10 @@ public class UploadFileValidator : AbstractValidator<UploadFileCommandRequest>
     // Allowed MIME types
     private readonly string[] _allowedMimeTypes =
     [
-        // Most common formats
+        // Most common formats (SVG intentionally excluded: it can carry
+        // executable script and is served from /media — stored-XSS risk).
         "image/jpeg", "image/jpg", "image/png", "image/gif",
-        "image/bmp", "image/webp", "image/svg+xml",
+        "image/bmp", "image/webp",
 
         // Modern high-efficiency formats (mobile-first)
         "image/heic", "image/heif", // iOS (default camera format)

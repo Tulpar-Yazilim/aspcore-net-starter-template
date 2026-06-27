@@ -37,7 +37,7 @@ public class JwtHelper : ITokenHelper
     public TAccessToken CreateToken<TAccessToken>(Account account)
         where TAccessToken : IAccessToken, new()
     {
-        _accessTokenExpiration = DateTime.Now.AddMinutes(_tokenOptions.AccessTokenExpiration);
+        _accessTokenExpiration = DateTime.UtcNow.AddMinutes(_tokenOptions.AccessTokenExpiration);
         var securityKey = SecurityKeyHelper.CreateSecurityKey(_tokenOptions.SecurityKey);
         var signingCredentials = SigningCredentialsHelper.CreateSigningCredentials(securityKey);
         var jwt = CreateJwtSecurityToken(_tokenOptions, account, signingCredentials);
@@ -61,7 +61,7 @@ public class JwtHelper : ITokenHelper
             tokenOptions.Issuer,
             tokenOptions.Audience,
             expires: _accessTokenExpiration,
-            notBefore: DateTime.Now,
+            notBefore: DateTime.UtcNow,
             claims: SetClaims(account),
             signingCredentials: signingCredentials);
         return jwt;

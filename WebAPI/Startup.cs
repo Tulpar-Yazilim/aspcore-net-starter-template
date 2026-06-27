@@ -1,8 +1,10 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using System.Threading.Tasks;
 using Autofac;
 using Business;
@@ -81,6 +83,20 @@ public partial class Startup : BusinessStartup
 
         services.AddHttpContextAccessor();
 
+        // Trust X-Forwarded-For / X-Forwarded-Proto only from explicitly configured
+        // reverse proxies (e.g. nginx/ingress). With no proxies configured the
+        // middleware is a no-op and the direct connection IP is used.
+        services.Configure<ForwardedHeadersOptions>(options =>
+        {
+            options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            options.KnownIPNetworks.Clear();
+            options.KnownProxies.Clear();
+            var knownProxies = Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [];
+            foreach (var proxy in knownProxies)
+                if (IPAddress.TryParse(proxy, out var ip))
+                    options.KnownProxies.Add(ip);
+        });
+
         services.AddApiVersioning(v =>
         {
             v.DefaultApiVersion = new ApiVersion(1, 0);
@@ -95,11 +111,20 @@ public partial class Startup : BusinessStartup
                 new JsonStringEnumConverter());
         });
 
+        // CORS: reflecting any origin together with AllowCredentials is a security
+        // hole (any site could make credentialed cross-origin calls). Only allow
+        // credentials for an explicit allow-list configured in "Cors:AllowedOrigins".
+        // With no allow-list we fall back to any-origin WITHOUT credentials.
+        var allowedOrigins = Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
         services.AddCors(options =>
         {
-            options.AddPolicy(
-                "AllowOrigin",
-                builder => builder.SetIsOriginAllowed(_ => true).AllowAnyMethod().AllowAnyHeader().AllowCredentials());
+            options.AddPolicy("AllowOrigin", builder =>
+            {
+                if (allowedOrigins.Length > 0)
+                    builder.WithOrigins(allowedOrigins).AllowAnyMethod().AllowAnyHeader().AllowCredentials();
+                else
+                    builder.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader();
+            });
         });
 
         var tokenOptions = Configuration.GetSection("TokenOptions").Get<TokenOptions>();
@@ -204,26 +229,27 @@ public partial class Startup : BusinessStartup
         var httpContextAccessor = ServiceTool.ServiceProvider.GetRequiredService<IHttpContextAccessor>();
         LoggingServiceLocator.Initialize(httpContextAccessor);
 
-        app.UseDeveloperExceptionPage();
+        // Resolve the real client IP / scheme from proxy headers BEFORE any
+        // middleware that depends on them (rate limiter, security block, logging).
+        // Only proxies configured in "ForwardedHeaders:KnownProxies" are trusted,
+        // so forwarded headers cannot be spoofed by arbitrary clients.
+        app.UseForwardedHeaders();
+
+        // Only expose detailed error pages in Development; the custom exception
+        // middleware returns sanitized responses elsewhere.
+        if (env.IsDevelopment())
+            app.UseDeveloperExceptionPage();
 
         app.ConfigureCustomExceptionMiddleware();
         app.UseMiddleware<SecurityBlockMiddleware>();
-        app.UseMiddleware<Fail2BanMiddleware>();
-
-        app.UseSwagger(c => { c.RouteTemplate = "doc/{documentName}/swagger.json"; });
-        app.UseSwaggerUI(c =>
-        {
-            c.RoutePrefix = "doc";
-            c.SwaggerEndpoint("/doc/v1/swagger.json", "Tulpar Software Starter");
-            c.DocExpansion(DocExpansion.None);
-            c.ConfigObject.AdditionalItems.Add("persistAuthorization", true);
-        });
 
         app.UseCors("AllowOrigin");
 
         app.UseHttpsRedirection();
 
         app.UseRouting();
+
+        app.UseRateLimiter();
 
         app.UseAuthentication();
 
@@ -249,7 +275,17 @@ public partial class Startup : BusinessStartup
         var mediaPath = Path.Combine(Directory.GetCurrentDirectory(), "media");
         if (!Directory.Exists(mediaPath)) Directory.CreateDirectory(mediaPath);
 
-        app.UseStaticFiles();
+        // Serve static files (incl. user-uploaded /media) with anti-sniffing
+        // headers so the browser will not reinterpret/execute uploaded content
+        // (defence-in-depth for stored-content XSS).
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            OnPrepareResponse = ctx =>
+            {
+                ctx.Context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                ctx.Context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
+            }
+        });
 
         var taskSchedulerConfig = Configuration.GetSection("TaskSchedulerOptions").Get<TaskSchedulerConfig>();
         if (taskSchedulerConfig.Enabled)

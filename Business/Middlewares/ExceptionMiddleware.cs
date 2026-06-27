@@ -114,9 +114,12 @@ public class ExceptionMiddleware(RequestDelegate next)
         }
         else
         {
-            result.Messages.AddRange(new ResultMessage { Code = "500", Description = e.Message });
+            // Do not leak internal exception details to the client; log the full
+            // exception server-side and return a generic message.
+            result.Messages.AddRange(new ResultMessage
+                { Code = "500", Description = "An unexpected error occurred." });
 
-            Logger.Error(e.Message + " {@Errors}", result.Messages, e);   
+            Logger.Error(e.Message + " {@Errors}", result.Messages, e);
         }
 
         var options = new JsonSerializerOptions

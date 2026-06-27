@@ -20,6 +20,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using IResult = Core.Utilities.Results.IResult;
 
 namespace WebAPI.Controllers;
@@ -50,6 +51,7 @@ public class AccountController : BaseApiController
     [Produces("application/json", "text/plain")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IDataResult<LoginCommandResult>))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(List<ResultMessage>))]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginCommandRequest request)
     {
@@ -67,6 +69,7 @@ public class AccountController : BaseApiController
     [Produces("application/json", "text/plain")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IDataResult<SetupTwoFactorCommandResult>))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(List<ResultMessage>))]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
     [HttpPost("setup-two-factor")]
     public async Task<IActionResult> GenerateTwoFactor([FromBody] SetupTwoFactorCommandRequest request)
     {
@@ -84,6 +87,7 @@ public class AccountController : BaseApiController
     [Produces("application/json", "text/plain")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IDataResult<LoginCommandResult>))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(List<ResultMessage>))]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
     [HttpPost("verify-two-factor")]
     public async Task<IActionResult> VerifyTwoFactor([FromBody] VerifyTwoFactorCommandRequest request)
     {
@@ -101,6 +105,7 @@ public class AccountController : BaseApiController
     [Produces("application/json", "text/plain")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IDataResult<RefreshTokenCommandResult>))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(List<ResultMessage>))]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
     [HttpPost("refresh-token")]
     public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenCommandRequest request)
     {
@@ -118,6 +123,7 @@ public class AccountController : BaseApiController
     [Produces("application/json", "text/plain")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IDataResult<RegisterCommandResult>))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(List<ResultMessage>))]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
     [HttpPost("register")]
     public async Task<IActionResult> Register([FromBody] RegisterCommandRequest request)
     {
@@ -151,6 +157,7 @@ public class AccountController : BaseApiController
     [Produces("application/json", "text/plain")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IResult))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(List<ResultMessage>))]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
     [HttpPost("reset-password")]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordCommandRequest request)
     {
@@ -167,6 +174,7 @@ public class AccountController : BaseApiController
     [Produces("application/json", "text/plain")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IResult))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(List<ResultMessage>))]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
     [HttpPost("change-password")]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordCommandRequest request)
     {
@@ -184,6 +192,7 @@ public class AccountController : BaseApiController
     [Produces("application/json", "text/plain")]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IDataResult<List<string>>))]
     [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(List<ResultMessage>))]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
     [HttpPost("reset-two-factor")]
     public async Task<IActionResult> ResetTwoFactor([FromBody] ResetTwoFactorCommandRequest request)
     {
