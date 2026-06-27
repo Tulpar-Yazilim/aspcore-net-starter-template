@@ -1,8 +1,8 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Core.Utilities.ElasticSearch.Models;
 using Core.Utilities.Results;
-using Nest;
+using Elastic.Clients.Elasticsearch.IndexManagement;
 
 namespace Core.Utilities.ElasticSearch;
 
@@ -11,7 +11,7 @@ public interface IElasticSearch
     Task<IResult> CreateNewIndexAsync(IndexModel indexModel);
     Task<IResult> InsertAsync(ElasticSearchInsertUpdateModel model);
     Task<IResult> InsertManyAsync(string indexName, object[] items);
-    IReadOnlyDictionary<IndexName, IndexState> GetIndexList();
+    Task<IReadOnlyDictionary<string, IndexState>> GetIndexListAsync();
 
     Task<List<ElasticSearchGetModel<T>>> GetAllSearch<T>(SearchParameters parameters)
         where T : class;

@@ -1,196 +1,166 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Core.Utilities.ElasticSearch.Models;
 using Core.Utilities.Results;
-using Elasticsearch.Net;
+using Elastic.Clients.Elasticsearch;
+using Elastic.Clients.Elasticsearch.IndexManagement;
+using Elastic.Clients.Elasticsearch.QueryDsl;
+using Elastic.Transport;
+using Elastic.Transport.Products.Elasticsearch;
 using Microsoft.Extensions.Configuration;
-using Nest;
 using Result = Core.Utilities.Results.Result;
 
 namespace Core.Utilities.ElasticSearch;
 
 public class ElasticSearchManager : IElasticSearch
 {
-    private readonly ConnectionSettings _connectionSettings;
+    private readonly ElasticsearchClient _client;
 
     public ElasticSearchManager(IConfiguration configuration)
     {
         var settings = configuration.GetSection("ElasticSearchConfig").Get<ElasticSearchConfig>();
-        var uri = new System.Uri(settings.ConnectionString);
-        _connectionSettings = new ConnectionSettings(uri).BasicAuthentication(settings.UserName, settings.Password);
-        ;
+        var clientSettings = new ElasticsearchClientSettings(new System.Uri(settings.ConnectionString))
+            .Authentication(new BasicAuthentication(settings.UserName, settings.Password));
+        _client = new ElasticsearchClient(clientSettings);
     }
 
     public async Task<IResult> CreateNewIndexAsync(IndexModel indexModel)
     {
-        var elasticClient = GetElasticClient(indexModel.IndexName);
-        if (elasticClient.Indices.Exists(indexModel.IndexName).Exists)
+        ValidateIndexName(indexModel.IndexName);
+
+        var exists = await _client.Indices.ExistsAsync(indexModel.IndexName);
+        if (exists.Exists)
             return new Result(false, new ResultMessage { Description = "Index already exists" });
 
-        var response = await elasticClient.Indices.CreateAsync(indexModel.IndexName, se =>
-            se.Settings(a => a.NumberOfReplicas(indexModel.NumberOfReplicas)
-                    .NumberOfShards(indexModel.NumberOfShards))
-                .Aliases(x => x.Alias(indexModel.AliasName)));
+        var response = await _client.Indices.CreateAsync(indexModel.IndexName, c =>
+        {
+            c.Settings(s => s
+                .NumberOfReplicas(indexModel.NumberOfReplicas)
+                .NumberOfShards(indexModel.NumberOfShards));
 
-        return new Result(
-            response.IsValid,
-            new ResultMessage
-            {
-                Code = response.IsValid ? "Success" : response.ServerError.Error.Type,
-                Description = response.IsValid ? "Success" : response.ServerError.Error.Reason
-            });
+            if (!string.IsNullOrEmpty(indexModel.AliasName))
+                c.Aliases(a => a.Add(indexModel.AliasName, new Alias()));
+        });
+
+        return ToResult(response);
     }
 
     public async Task<IResult> DeleteByElasticIdAsync(ElasticSearchModel model)
     {
-        var elasticClient = GetElasticClient(model.IndexName);
-        var response = await elasticClient.DeleteAsync<object>(model.ElasticId, x => x.Index(model.IndexName));
-        return new Result(
-            response.IsValid,
-            new ResultMessage
-            {
-                Code = response.IsValid ? "Success" : response.ServerError.Error.Type,
-                Description = response.IsValid ? "Success" : response.ServerError.Error.Reason
-            });
+        ValidateIndexName(model.IndexName);
+        var response = await _client.DeleteAsync(new DeleteRequest(model.IndexName, model.ElasticId));
+        return ToResult(response);
     }
 
     public async Task<List<ElasticSearchGetModel<T>>> GetAllSearch<T>(SearchParameters parameters)
         where T : class
     {
-        var type = typeof(T);
-
-        var elasticClient = GetElasticClient(parameters.IndexName);
-        var searchResponse = await elasticClient.SearchAsync<T>(s => s
-            .Index(Indices.Index(parameters.IndexName))
+        ValidateIndexName(parameters.IndexName);
+        var response = await _client.SearchAsync<T>(s => s
+            .Indices(parameters.IndexName)
             .From(parameters.From)
-            .Size(parameters.Size));
+            .Size(parameters.Size)
+            .Query(q => q.MatchAll(_ => { })));
 
-
-        var list = searchResponse.Hits.Select(x => new ElasticSearchGetModel<T>
-        {
-            ElasticId = x.Id,
-            Item = x.Source
-        }).ToList();
-
-        return list;
+        return Map(response);
     }
 
-    public IReadOnlyDictionary<IndexName, IndexState> GetIndexList()
+    public async Task<IReadOnlyDictionary<string, IndexState>> GetIndexListAsync()
     {
-        var elasticClient = new ElasticClient(_connectionSettings);
-        return elasticClient.Indices.Get(new GetIndexRequest(Indices.All)).Indices;
+        var response = await _client.Indices.GetAsync(new GetIndexRequest(Indices.All));
+        return response.Indices;
     }
 
     public async Task<List<ElasticSearchGetModel<T>>> GetSearchByField<T>(SearchByFieldParameters fieldParameters)
         where T : class
     {
-        var elasticClient = GetElasticClient(fieldParameters.IndexName);
-        var searchResponse = await elasticClient.SearchAsync<T>(s => s
-            .AllIndices()
+        ValidateIndexName(fieldParameters.IndexName);
+        var response = await _client.SearchAsync<T>(s => s
+            .Indices(fieldParameters.IndexName)
             .From(fieldParameters.From)
             .Size(fieldParameters.Size)
-            .Query(q => q.Match(m => m.Field(fieldParameters.FieldName)
+            .Query(q => q.Match(m => m
+                .Field(fieldParameters.FieldName!)
                 .Query(fieldParameters.Value)
                 .Operator(Operator.And))));
 
-        var list = searchResponse.Hits.Select(x => new ElasticSearchGetModel<T>
-        {
-            ElasticId = x.Id,
-            Item = x.Source
-        }).ToList();
-
-        return list;
+        return Map(response);
     }
 
     public async Task<List<ElasticSearchGetModel<T>>> GetSearchBySimpleQueryString<T>(
         SearchByQueryParameters queryParameters)
         where T : class
     {
-        var elasticClient = GetElasticClient(queryParameters.IndexName);
-        var searchResponse = await elasticClient.SearchAsync<T>(s => s
-            .Index(queryParameters.IndexName)
+        ValidateIndexName(queryParameters.IndexName);
+        var fields = (queryParameters.Fields ?? Array.Empty<string>()).Select(f => (Field)f).ToArray();
+
+        var response = await _client.SearchAsync<T>(s => s
+            .Indices(queryParameters.IndexName)
             .From(queryParameters.From)
             .Size(queryParameters.Size)
-            .MatchAll()
-            .Query(a => a.SimpleQueryString(c => c
-                .Name(queryParameters.QueryName)
-                .Boost(1.1)
-                .Fields(queryParameters.Fields)
+            .Query(q => q.SimpleQueryString(sqs => sqs
+                .Fields(fields)
                 .Query(queryParameters.Query)
                 .Analyzer("standard")
                 .DefaultOperator(Operator.Or)
-                .Flags(SimpleQueryStringFlags.And | SimpleQueryStringFlags.Near)
-                .Lenient()
-                .AnalyzeWildcard(false)
                 .MinimumShouldMatch("30%")
-                .FuzzyPrefixLength(0)
-                .FuzzyMaxExpansions(50)
-                .FuzzyTranspositions()
-                .AutoGenerateSynonymsPhraseQuery(false))));
+                .AnalyzeWildcard(false))));
 
-        var list = searchResponse.Hits.Select(x => new ElasticSearchGetModel<T>
-        {
-            ElasticId = x.Id,
-            Item = x.Source
-        }).ToList();
-
-        return list;
+        return Map(response);
     }
 
     public async Task<IResult> InsertAsync(ElasticSearchInsertUpdateModel model)
     {
-        var elasticClient = GetElasticClient(model.IndexName);
-
-        var response = await elasticClient.IndexAsync(model.Item, i => i.Index(model.IndexName)
+        ValidateIndexName(model.IndexName);
+        var response = await _client.IndexAsync(model.Item, i => i
+            .Index(model.IndexName)
             .Id(model.ElasticId)
             .Refresh(Refresh.True));
 
-        return new Result(
-            response.IsValid,
-            new ResultMessage
-            {
-                Code = response.IsValid ? "Success" : response.ServerError.Error.Type,
-                Description = response.IsValid ? "Success" : response.ServerError.Error.Reason
-            });
+        return ToResult(response);
     }
 
     public async Task<IResult> InsertManyAsync(string indexName, object[] items)
     {
-        var elasticClient = GetElasticClient(indexName);
-        var response = await elasticClient.BulkAsync(a =>
-            a.Index(indexName)
-                .IndexMany(items));
+        ValidateIndexName(indexName);
+        var response = await _client.BulkAsync(b => b
+            .Index(indexName)
+            .IndexMany(items));
 
-        return new Result(
-            response.IsValid,
-            new ResultMessage
-            {
-                Code = response.IsValid ? "Success" : response.ServerError.Error.Type,
-                Description = response.IsValid ? "Success" : response.ServerError.Error.Reason
-            });
+        return ToResult(response);
     }
 
     public async Task<IResult> UpdateByElasticIdAsync(ElasticSearchInsertUpdateModel model)
     {
-        var elasticClient = GetElasticClient(model.IndexName);
-        var response =
-            await elasticClient.UpdateAsync<object>(model.ElasticId, u => u.Index(model.IndexName).Doc(model.Item));
-        return new Result(
-            response.IsValid,
-            new ResultMessage
-            {
-                Code = response.IsValid ? "Success" : response.ServerError.Error.Type,
-                Description = response.IsValid ? "Success" : response.ServerError.Error.Reason
-            });
+        ValidateIndexName(model.IndexName);
+        var response = await _client.UpdateAsync<object, object>(model.IndexName, model.ElasticId,
+            u => u.Doc(model.Item));
+
+        return ToResult(response);
     }
 
-    private ElasticClient GetElasticClient(string indexName)
+    private static List<ElasticSearchGetModel<T>> Map<T>(SearchResponse<T> response) where T : class =>
+        response.Hits.Select(h => new ElasticSearchGetModel<T>
+        {
+            ElasticId = h.Id,
+            Item = h.Source
+        }).ToList();
+
+    private static IResult ToResult(ElasticsearchResponse response)
+    {
+        var ok = response.IsValidResponse;
+        return new Result(ok, new ResultMessage
+        {
+            Code = ok ? "Success" : response.ElasticsearchServerError?.Error?.Type ?? "Error",
+            Description = ok ? "Success" : response.ElasticsearchServerError?.Error?.Reason ?? "Unknown error"
+        });
+    }
+
+    private static void ValidateIndexName(string indexName)
     {
         if (string.IsNullOrEmpty(indexName))
-            throw new ArgumentNullException(indexName, "Index name cannot be null or empty ");
-
-        return new ElasticClient(_connectionSettings);
+            throw new ArgumentNullException(nameof(indexName), "Index name cannot be null or empty");
     }
 }
