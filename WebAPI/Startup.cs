@@ -12,6 +12,7 @@ using Business.Hub;
 using Business.Middlewares;
 using Core.CrossCuttingConcerns.Logging.Serilog.Loggers;
 using Core.Utilities.IoC;
+using Core.Utilities.Messages;
 using Core.Utilities.Security.Encyption;
 using Core.Utilities.Security.Jwt;
 using Core.Utilities.TaskScheduler.Hangfire;
@@ -133,12 +134,43 @@ public partial class Startup : BusinessStartup
                     }
                 };
             });
-        services.AddSwaggerGen(c =>
+        services.AddOpenApi(SwaggerMessages.Version, options =>
         {
-            c.IncludeXmlComments(Path.ChangeExtension(typeof(Startup).Assembly.Location, ".xml"));
+            options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+            options.AddOperationTransformer<AuthorizationOperationTransformer>();
+        });
 
-            c.UseAllOfToExtendReferenceSchemas();
-            c.SupportNonNullableReferenceTypes();
+        // Rate limiting (built-in). A permissive global limiter protects the whole
+        // API from floods; the stricter "auth" policy throttles credential / OTP
+        // endpoints to slow brute-force attempts. Partitioned per client IP.
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 100,
+                        Window = TimeSpan.FromMinutes(1)
+                    }));
+
+            options.AddPolicy(RateLimitPolicies.Auth, httpContext =>
+                RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 10,
+                        Window = TimeSpan.FromMinutes(1)
+                    }));
+
+            options.OnRejected = async (context, token) =>
+            {
+                context.HttpContext.Response.Headers.RetryAfter = "60";
+                await context.HttpContext.Response.WriteAsync(
+                    "Too many requests. Please try again later.", token);
+            };
         });
 
 
@@ -237,10 +269,12 @@ public partial class Startup : BusinessStartup
 
             AddRecurringJobs();
         }
-
-
+ 
         app.UseEndpoints(endpoints =>
         {
+            endpoints.MapOpenApi();
+            endpoints.MapScalarApiReference();
+
             endpoints.MapControllers();
             endpoints.MapHub<TulparHub>("/hub/tulpar-app");
         });

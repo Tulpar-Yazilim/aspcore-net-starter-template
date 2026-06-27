@@ -22,7 +22,7 @@ docker build -t starter . && docker run -p 8080:80 starter
 
 - **No test project exists** in the solution. Do not invent a `dotnet test` workflow unless one is added.
 - Targets **.NET 10** (`net10.0`).
-- Swagger UI is served at `/doc` (not the default `/swagger`); the Hangfire dashboard at `/jobs` (basic auth, credentials in `TaskSchedulerOptions`).
+- API docs use the built-in `Microsoft.AspNetCore.OpenApi` generator (no Swashbuckle). The OpenAPI document is at `/openapi/v1.json` (`MapOpenApi()`); the interactive **Scalar** UI is at `/scalar` (`MapScalarApiReference()`). Keep these at their defaults: a custom Scalar path with a trailing-slash redirect (e.g. `/doc` → `/doc/`) breaks Scalar's relative resolution of the document URL. The Hangfire dashboard is at `/jobs` (basic auth, credentials in `TaskSchedulerOptions`).
 - API version is selected via the `x-tulpar-software-api-version` request header (defaults to `1.0`).
 
 ## Architecture
