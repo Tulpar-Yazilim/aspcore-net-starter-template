@@ -1,7 +1,9 @@
-﻿namespace Core.Entities.Concrete;
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace Core.Entities.Concrete;
 
 public class Language : DocumentDbEntity
 {
-    public string Name { get; set; }
-    public string Code { get; set; }
+    [StringLength(50)] public string Name { get; set; }
+    [StringLength(2)] public string Code { get; set; }
 }

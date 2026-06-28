@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel.DataAnnotations;
 using Core.Enums;
 using MongoDB.Bson.Serialization.Attributes;
 
@@ -10,10 +11,10 @@ public class Account : DocumentDbEntity
     public AccountType AccountType { get; set; }
     [BsonRequired] public string Username { get; set; }
     [BsonRequired] public string Password { get; set; }
-    public string Email { get; set; }
-    public string Phone { get; set; }
+    [EmailAddress] public string Email { get; set; }
+    [Phone] public string Phone { get; set; }
     public string FirebaseToken { get; set; }
-    public string Language { get; set; } = "en";
+    [StringLength(2)] public string Language { get; set; } = "en";
     public bool EnablePushNotifications { get; set; } = true;
     public string PhotoUrl { get; set; }
     public DeviceInformation DeviceInformation { get; set; }
