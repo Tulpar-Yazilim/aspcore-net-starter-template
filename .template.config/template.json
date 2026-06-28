@@ -1,0 +1,101 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Tulpar Yazilim",
+  "classifications": [ "Web", "Web API", "API", "CQRS", "Clean Architecture", "MediatR" ],
+  "identity": "TulparYazilim.AspCore.Starter",
+  "name": "Tulpar ASP.NET Core Starter (layered CQRS Web API)",
+  "description": "Layered ASP.NET Core Web API starter: Core/Entities/DataAccess/Business/WebAPI with MediatR CQRS, Autofac aspect interception, MongoDB, JWT auth, Hangfire, SignalR, OpenAPI/Scalar and rate limiting.",
+  "shortName": [ "tulpar-aspcore", "TulparAspCoreStarter" ],
+  "tags": {
+    "language": "C#",
+    "type": "solution"
+  },
+  "sourceName": "TulparSoftwareStarter",
+  "preferNameDirectory": true,
+  "defaultName": "TulparApi",
+  "guids": [
+    "41c001a8-4c94-4c16-8f1a-ddd6e630a542",
+    "C03360FE-E8A9-46D4-9D19-9D9E11AC856B",
+    "0EA5EACF-7360-4E35-8F4B-FBEFCF3F6DC5",
+    "89878096-2E8F-483D-B2F6-37CB93725AE8",
+    "0EA4950C-A4D4-4CDC-B5E7-DD6ECE539034",
+    "F26A5D51-5DED-47E2-9A35-C567AA3B80B7",
+    "90CE52F0-10D6-4EE4-A826-CC82EE33C591"
+  ],
+  "primaryOutputs": [
+    { "path": "WebAPI/WebAPI.csproj" }
+  ],
+  "symbols": {
+    "ApiTitle": {
+      "type": "parameter",
+      "datatype": "text",
+      "replaces": "Tulpar Software Starter",
+      "defaultValue": "Tulpar Software Starter",
+      "description": "Display title for the API (OpenAPI/Scalar docs and GlobalConfig.ApplicationName)."
+    },
+    "CompanyName": {
+      "type": "parameter",
+      "datatype": "text",
+      "replaces": "Tulpar Yazilim",
+      "defaultValue": "Tulpar Yazilim",
+      "description": "Company / contact name (OpenAPI contact and Hangfire dashboard title)."
+    },
+    "CompanyDomain": {
+      "type": "parameter",
+      "datatype": "text",
+      "replaces": "tulparyazilim.com.tr",
+      "defaultValue": "tulparyazilim.com.tr",
+      "description": "Company domain used for the JWT issuer/audience and the contact/terms/licence URLs."
+    },
+    "ApiVersionHeader": {
+      "type": "parameter",
+      "datatype": "text",
+      "replaces": "x-tulpar-software-api-version",
+      "defaultValue": "x-tulpar-software-api-version",
+      "description": "HTTP header name used to select the API version."
+    },
+    "HubPath": {
+      "type": "parameter",
+      "datatype": "text",
+      "replaces": "tulpar-app",
+      "defaultValue": "tulpar-app",
+      "description": "SignalR hub endpoint segment (mapped at /hub/<HubPath>)."
+    }
+  },
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "exclude": [
+            "**/[Bb]in/**",
+            "**/[Oo]bj/**",
+            "**/.vs/**",
+            "**/.vscode/**",
+            "**/.idea/**",
+            "**/.git/**",
+            "**/.github/**",
+            "**/.claude/**",
+            "**/*.user",
+            "**/*.suo",
+            "**/.DS_Store",
+            "template-pack/**",
+            "nupkg/**",
+            "**/*.nupkg",
+            "WebAPI/logs/**",
+            "WebAPI/media/**",
+            "WebAPI/wwwroot/media/**"
+          ]
+        }
+      ]
+    }
+  ],
+  "postActions": [
+    {
+      "id": "restore",
+      "description": "Restore NuGet packages required by this project.",
+      "manualInstructions": [ { "text": "Run 'dotnet restore'" } ],
+      "actionId": "210D431B-A78B-4D2F-B762-4ED3E3EA9025",
+      "continueOnError": true
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    NuGet template pack. Bundles the repository (the template content, which
+    contains .template.config/template.json) into an installable template package.
+
+      dotnet pack template-pack/Tulpar.AspCore.Templates.csproj -o ./nupkg
+      dotnet new install ./nupkg/Tulpar.AspCore.Templates.1.0.0.nupkg
+
+    This project is intentionally NOT part of TulparSoftwareStarter.sln.
+  -->
+
+  <PropertyGroup>
+    <PackageType>Template</PackageType>
+    <PackageId>Tulpar.AspCore.Templates</PackageId>
+    <PackageVersion>1.0.0</PackageVersion>
+    <Title>Tulpar ASP.NET Core Starter Templates</Title>
+    <Authors>Tulpar Yazilim</Authors>
+    <Description>Layered ASP.NET Core Web API starter (CQRS/MediatR, Autofac, MongoDB, JWT, Hangfire, SignalR, OpenAPI/Scalar, rate limiting).</Description>
+    <PackageTags>dotnet-new;templates;webapi;aspnetcore;cqrs;clean-architecture</PackageTags>
+
+    <TargetFramework>net10.0</TargetFramework>
+    <IncludeContentInPack>true</IncludeContentInPack>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <NoDefaultExcludes>true</NoDefaultExcludes>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="..\**\*"
+             Exclude="..\template-pack\**;..\**\bin\**;..\**\obj\**;..\.git\**;..\.github\**;..\.idea\**;..\.vs\**;..\.vscode\**;..\.claude\**;..\**\*.user;..\**\*.suo;..\**\.DS_Store;..\WebAPI\logs\**;..\WebAPI\media\**;..\WebAPI\wwwroot\media\**">
+      <Pack>true</Pack>
+      <PackagePath>content\%(RecursiveDir)%(Filename)%(Extension)</PackagePath>
+    </Content>
+    <Compile Remove="**\*" />
+  </ItemGroup>
+
+</Project>
