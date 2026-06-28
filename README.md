@@ -33,7 +33,8 @@ dotnet new install ./nupkg/Tulpar.AspCore.Templates.1.0.0.nupkg
 ## Create a project
 
 ```bash
-dotnet new tulpar-aspcore -n MyApp        # creates ./MyApp with MyApp.sln
+dotnet new tulpar-aspcore -n ShopApp        # creates ./ShopApp with ShopApp.sln
+dotnet new tulpar-aspcore -n ShopApp --ApiTitle "Shop API" --CompanyName "Globex" --CompanyDomain "globex.example" --ApiVersionHeader "x-shop-api-version" --HubPath "shop-live" # creates ./ShopApp with ShopApp.sln fully branded
 ```
 
 `-n` (the project name) renames the solution and assigns a fresh
