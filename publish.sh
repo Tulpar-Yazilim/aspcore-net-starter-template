@@ -19,11 +19,15 @@ TEMPLATE_PACK="${REPO_ROOT}/template-pack"
 
 echo "🔨 Building template package..."
 mkdir -p "$NUPKG_DIR"
-dotnet pack "$TEMPLATE_PACK/Tulpar.AspCore.Templates.csproj" -o "$NUPKG_DIR" -c Release
 
-# Get the package version from the csproj
-VERSION=$(grep -oP '<PackageVersion>\K[^<]+' "$TEMPLATE_PACK/Tulpar.AspCore.Templates.csproj")
+# Get the package version from the csproj first
+VERSION=$(sed -n 's/.*<PackageVersion>\([^<]*\)<\/PackageVersion>.*/\1/p' "$TEMPLATE_PACK/Tulpar.AspCore.Templates.csproj")
 PACKAGE="$NUPKG_DIR/Tulpar.AspCore.Templates.$VERSION.nupkg"
+
+# Remove old package if it exists (prevents file locking issues)
+rm -f "$PACKAGE"
+
+dotnet pack "$TEMPLATE_PACK/Tulpar.AspCore.Templates.csproj" -o "$NUPKG_DIR" -c Release
 
 if [ ! -f "$PACKAGE" ]; then
   echo "❌ Package not found: $PACKAGE"
