@@ -1,0 +1,85 @@
+name: Build & Publish NuGet Template
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish to NuGet after build?'
+        required: false
+        default: 'false'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      
+      - name: Restore dependencies
+        run: dotnet restore
+      
+      - name: Build solution
+        run: dotnet build --no-restore -c Release
+      
+      - name: Pack template
+        run: dotnet pack template-pack/Tulpar.AspCore.Templates.csproj -o ./nupkg -c Release
+      
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-package
+          path: nupkg/*.nupkg
+      
+      - name: Publish to NuGet
+        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.publish == 'true'
+        run: |
+          NUPKG=$(ls nupkg/*.nupkg | head -1)
+          dotnet nuget push "$NUPKG" \
+            -k ${{ secrets.NUGET_API_KEY }} \
+            -s https://api.nuget.org/v3/index.json \
+            --skip-duplicate
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+      
+      - name: Create Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/create-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ github.ref }}
+          release_name: Template Release ${{ github.ref_name }}
+          body: |
+            ## NuGet Package
+            Published to: https://www.nuget.org/packages/Tulpar.AspCore.Templates
+            
+            ### Install
+            ```bash
+            dotnet new install Tulpar.AspCore.Templates
+            ```
+            
+            ### Create a project
+            ```bash
+            dotnet new tulpar-aspcore -n MyApi
+            ```
+          draft: false
+          prerelease: false
+      
+      - name: Upload Release Asset
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          upload_url: ${{ steps.create_release.outputs.upload_url }}
+          asset_path: ./nupkg/Tulpar.AspCore.Templates.*.nupkg
+          asset_name: Tulpar.AspCore.Templates.nupkg
+          asset_content_type: application/octet-stream
