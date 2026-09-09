@@ -4,7 +4,7 @@
   "classifications": [ "Web", "Web API", "API", "CQRS", "Clean Architecture", "MediatR" ],
   "identity": "TulparYazilim.AspCore.Starter",
   "name": "Tulpar ASP.NET Core Starter (layered CQRS Web API)",
-  "description": "Layered ASP.NET Core Web API starter: Core/Entities/DataAccess/Business/WebAPI with MediatR CQRS, Autofac aspect interception, MongoDB, JWT auth, Hangfire, SignalR, OpenAPI/Scalar and rate limiting.",
+  "description": "Layered ASP.NET Core Web API starter: Core/DataAccess/Business/WebAPI with MediatR CQRS, Autofac aspect interception, MongoDB, JWT auth, Hangfire, SignalR, OpenAPI/Scalar and rate limiting.",
   "shortName": [ "tulpar-aspcore", "TulparAspCoreStarter" ],
   "tags": {
     "language": "C#",
@@ -80,7 +80,11 @@
             "**/.DS_Store",
             "template-pack/**",
             "nupkg/**",
+            "publish/**",
             "**/*.nupkg",
+            "publish.sh",
+            "publish.bat",
+            "CLAUDE.md",
             "WebAPI/logs/**",
             "WebAPI/media/**",
             "WebAPI/wwwroot/media/**"

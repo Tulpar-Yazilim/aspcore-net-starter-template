@@ -2,7 +2,7 @@
 
 A **layered CQRS Web API template** for .NET 10+, featuring:
 
-- **5-layer architecture**: Core → Entities → DataAccess → Business → WebAPI
+- **4-layer architecture**: Core → DataAccess → Business → WebAPI
 - **CQRS + MediatR**: Request/handler pattern with auto-registration
 - **Autofac AOP**: Declarative cross-cutting concerns (validation, caching, transactions, authorization)
 - **MongoDB**: Document database with generic repository pattern
@@ -53,8 +53,7 @@ Then visit:
 ## Project Structure
 
 ```
-├── Core/              # Framework utilities: caching, logging, validation, results pattern
-├── Entities/          # Domain models and DTOs
+├── Core/              # Framework utilities, plus domain models and DTOs under Core/Entities
 ├── DataAccess/        # MongoDB repositories (IDocumentDbRepository<T>)
 ├── Business/          # CQRS handlers, validators, DI setup, Hangfire jobs
 └── WebAPI/            # ASP.NET Core host: controllers, middleware, OpenAPI config

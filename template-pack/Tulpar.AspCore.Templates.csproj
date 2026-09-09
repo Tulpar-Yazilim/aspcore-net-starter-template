@@ -13,7 +13,7 @@
   <PropertyGroup>
     <PackageType>Template</PackageType>
     <PackageId>Tulpar.AspCore.Templates</PackageId>
-    <PackageVersion>1.0.1</PackageVersion>
+    <PackageVersion>1.1.0</PackageVersion>
     <Title>Tulpar ASP.NET Core Starter Templates</Title>
     <Authors>Tulpar Yazilim</Authors>
     <Description>Layered ASP.NET Core Web API starter (CQRS/MediatR, Autofac, MongoDB, JWT, Hangfire, SignalR, OpenAPI/Scalar, rate limiting).</Description>
@@ -37,7 +37,7 @@
              Pack="true"
              PackagePath="\"/>
     <Content Include="..\**\*"
-             Exclude="..\template-pack\**;..\**\bin\**;..\**\obj\**;..\.git\**;..\.github\**;..\.idea\**;..\.vs\**;..\.vscode\**;..\.claude\**;..\**\*.user;..\**\*.suo;..\**\.DS_Store;..\WebAPI\logs\**;..\WebAPI\media\**;..\WebAPI\wwwroot\media\**">
+             Exclude="..\template-pack\**;..\nupkg\**;..\publish\**;..\**\*.nupkg;..\publish.sh;..\publish.bat;..\CLAUDE.md;..\**\bin\**;..\**\obj\**;..\.git\**;..\.github\**;..\.idea\**;..\.vs\**;..\.vscode\**;..\.claude\**;..\**\*.user;..\**\*.suo;..\**\.DS_Store;..\WebAPI\logs\**;..\WebAPI\media\**;..\WebAPI\wwwroot\media\**">
       <Pack>true</Pack>
       <PackagePath>content\%(RecursiveDir)%(Filename)%(Extension)</PackagePath>
     </Content>

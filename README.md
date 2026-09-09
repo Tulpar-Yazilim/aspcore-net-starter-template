@@ -39,7 +39,7 @@ dotnet new tulpar-aspcore -n ShopApp --ApiTitle "Shop API" --CompanyName "Globex
 
 `-n` (the project name) renames the solution and assigns a fresh
 `SolutionGuid` and per-project `UserSecretsId` so each generated app has its
-own user-secrets store. The layer projects (`Core`, `Entities`, `DataAccess`,
+own user-secrets store. The layer projects (`Core`, `DataAccess`,
 `Business`, `WebAPI`) keep their names by design. Packages are restored
 automatically after creation.
 

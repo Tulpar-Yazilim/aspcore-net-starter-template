@@ -106,7 +106,11 @@ public partial class Startup : BusinessStartup
             v.AssumeDefaultVersionWhenUnspecified = true;
             v.ReportApiVersions = true;
             v.ApiVersionReader = new HeaderApiVersionReader("x-tulpar-software-api-version");
-        });
+        })
+        // Required for controller-based APIs: without AddMvc() the MVC integration
+        // is never wired up, so the header above does not actually drive version
+        // selection and ReportApiVersions emits no response headers.
+        .AddMvc();
 
         services.AddSignalR().AddJsonProtocol(options =>
         {

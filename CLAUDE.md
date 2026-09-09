@@ -27,10 +27,10 @@ docker build -t starter . && docker run -p 8080:80 starter
 
 ## Architecture
 
-This is a layered CQRS template (derived from the DevArchitecture pattern). Five projects with a strict reference chain: **WebAPI → Business → DataAccess → Core**, with **Entities** referenced across layers.
+This is a layered CQRS template (derived from the DevArchitecture pattern). Four projects with a strict reference chain: **WebAPI → Business → DataAccess → Core**.
 
 - **Core** — framework-agnostic infrastructure: aspects, cross-cutting concerns (caching/logging/validation), the repository base classes, results pattern, JWT/security helpers, IoC utilities, Hangfire/ElasticSearch/RabbitMQ/Mail integrations.
-- **Entities** + **Core/Entities** — domain entities and DTOs. Mongo documents derive from `DocumentDbEntity`.
+- **Core/Entities** — domain entities and DTOs (namespace `Core.Entities.Concrete`). Mongo documents derive from `DocumentDbEntity`.
 - **DataAccess** — repository interfaces (`Abstract/`) and implementations (`Concrete/`).
 - **Business** — all application logic as MediatR handlers, plus DI wiring, middlewares, SignalR hub logic, and scheduled jobs.
 - **WebAPI** — thin host: controllers that only dispatch to MediatR, plus startup/pipeline config.
