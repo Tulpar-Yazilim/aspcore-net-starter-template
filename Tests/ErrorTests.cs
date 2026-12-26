@@ -68,8 +68,9 @@ public class ErrorTests(ApiFixture api)
     public async Task Unexpected_errors_are_generic()
     {
         // No Google credentials in the repository, so the handler cannot be created.
-        var body = await api.NewClient().PostAsJsonAsync("/api/in-app-purchase/validate-google-receipt",
-                new { username = "u", packageName = "p", productId = "p", purchaseToken = "t", deviceId = "d" })
+        var (client, _) = await api.LoginAsync();
+        var body = await client.PostAsJsonAsync("/api/in-app-purchase/validate-google-receipt",
+                new { packageName = "p", productId = "p", purchaseToken = "t", deviceId = "d" })
             .ShouldFailAsync(HttpStatusCode.InternalServerError, "InternalServerError");
 
         Assert.DoesNotContain("credential", body.ToString());

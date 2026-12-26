@@ -100,3 +100,4 @@ deliberately not part of `TulparSoftwareStarter.sln`).
 - `refresh-token` takes only the refresh token, and each one works once. `setup-two-factor` and `verify-two-factor` need
   a signed-in user; `login` takes the code in `twoFactorCode`. `delete-profile` is a signed-in `POST` with a body.
   `reset-password` is for admins.
+- `validate-apple-receipt` and `validate-google-receipt` need a signed-in user and no longer take `username`.

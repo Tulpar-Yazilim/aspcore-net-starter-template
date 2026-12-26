@@ -914,8 +914,7 @@
               }
             }
           }
-        },
-        "security": [ ]
+        }
       }
     },
     "/api/in-app-purchase/validate-apple-receipt": {
@@ -965,8 +964,7 @@
               }
             }
           }
-        },
-        "security": [ ]
+        }
       }
     },
     "/api/logs": {
@@ -2292,12 +2290,6 @@
               "string"
             ]
           },
-          "username": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
           "deviceId": {
             "type": [
               "null",
@@ -2322,12 +2314,6 @@
             ]
           },
           "purchaseToken": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "username": {
             "type": [
               "null",
               "string"

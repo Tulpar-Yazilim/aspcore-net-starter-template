@@ -31,6 +31,7 @@ public class ConventionTests(ApiFixture api)
         [
             // Anonymous
             "LoginCommandRequest", "RefreshTokenCommandRequest", "RegisterCommandRequest",
+            // Only ask the store about a purchase, and grant nothing
             "ValidateAppleReceiptCommandRequest", "ValidateGoogleReceiptCommandRequest",
             // Act on the caller's own account only
             "AccountSettingsCommandRequest", "ChangeLanguageCommandRequest", "ChangePasswordCommandRequest",
@@ -41,9 +42,7 @@ public class ConventionTests(ApiFixture api)
             // Public data
             "GetTranslateQuery",
             // Sent by other handlers or the hub, not by a controller
-            "CancelNotificationCommandRequest", "ConnectCommandRequest", "DisconnectCommandRequest",
-            "GetNotificationCommandRequest", "IceCandidateCommandRequest", "SendNotificationCommandRequest",
-            "UploadFileCommandRequest"
+            "ConnectCommandRequest", "DisconnectCommandRequest", "IceCandidateCommandRequest", "UploadFileCommandRequest"
         ];
         var actual = BusinessTypes
             .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(IBaseRequest).IsAssignableFrom(t))
@@ -59,8 +58,7 @@ public class ConventionTests(ApiFixture api)
     {
         string[] expected =
         [
-            "AccountController.Login", "AccountController.RefreshToken", "AccountController.Register",
-            "InAppPurchaseController.ValidateAppleReceipt", "InAppPurchaseController.ValidateGoogleReceipt"
+            "AccountController.Login", "AccountController.RefreshToken", "AccountController.Register"
         ];
         var actual = typeof(BaseApiController).Assembly.GetTypes()
             .Where(t => typeof(ControllerBase).IsAssignableFrom(t))
