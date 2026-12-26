@@ -4,6 +4,8 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Business.Security;
@@ -11,7 +13,9 @@ using Core.Entities.Concrete;
 using Core.Enums;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using OtpNet;
 using Xunit;
 
@@ -163,6 +167,25 @@ public class AccountRecoveryTests(ApiFixture api)
             await ChangeEmailAsync((await api.LoginAsync()).Client, email).ShouldSucceedAsync();
         await WithEmailAsync(); // the queue works in order, so the requests above are done after this
         Assert.Equal(AccountLinkService.ConfirmationsPerHour, api.Mails.To(email).Length);
+    }
+
+    [Fact]
+    public async Task One_account_cannot_use_up_the_confirmations_of_an_address()
+    {
+        var (stranger, account) = await api.LoginAsync();
+        var email = NewEmail();
+        var cache = api.Services.GetRequiredService<HybridCache>();
+        var address = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(email)));
+        for (var i = 0; i < AccountLinkService.ConfirmationsPerHour; i++)
+        {
+            await ChangeEmailAsync(stranger, email).ShouldSucceedAsync();
+            await WithEmailAsync(); // the queue works in order, so the request above is done after this
+            await cache.RemoveAsync($"mail:confirm-email:{account.Id}:{address}"); // a minute later
+        }
+
+        Assert.Equal(3, api.Mails.To(email).Length);
+        await ChangeEmailAsync((await api.LoginAsync()).Client, email).ShouldSucceedAsync();
+        await api.Mails.TokenAsync(email, 4);
     }
 
     [Fact]

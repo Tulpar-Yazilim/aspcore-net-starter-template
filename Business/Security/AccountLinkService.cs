@@ -20,6 +20,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Business.Security;
@@ -43,11 +44,13 @@ public class AccountLinkService(
     TranslationService translations,
     BackgroundQueue queue,
     HybridCache cache,
+    ILogger<AccountLinkService> logger,
     IConfiguration configuration)
 {
     public static readonly TimeSpan PasswordLinkLifetime = TimeSpan.FromMinutes(30);
     public static readonly TimeSpan EmailLinkLifetime = TimeSpan.FromHours(24);
-    public const int ConfirmationsPerHour = 5;
+    public const int ConfirmationsPerHour = 5; // to one address
+    private const int ConfirmationsPerAccount = 3; // of those
     private static readonly TimeSpan MailInterval = TimeSpan.FromMinutes(1);
 
     private const string ResetPurpose = "reset-password";
@@ -123,13 +126,24 @@ public class AccountLinkService(
 
     /// <summary>
     /// Registering is free, so a limit per account alone would not protect a mailbox. But with a single mail per
-    /// address, a stranger's request could use up the one its owner is waiting for: hence several.
+    /// address, a stranger's request could use up the one its owner is waiting for: hence several, of which one
+    /// account gets only a part. Someone with several accounts can still use them up, for an hour at a time; that is
+    /// the price of the limit.
     /// </summary>
     private async Task<bool> MayConfirmAsync(Guid accountId, string email, CancellationToken cancellationToken)
     {
         if (!await ClaimAsync($"{ConfirmPurpose}:{accountId}", email, MailInterval, cancellationToken)) return false;
-        for (var i = 0; i < ConfirmationsPerHour; i++)
-            if (await ClaimAsync($"{ConfirmPurpose}:{i}", email, TimeSpan.FromHours(1), cancellationToken)) return true;
+        if (await ClaimOneOfAsync(ConfirmationsPerAccount, $"{ConfirmPurpose}:{accountId}", email, cancellationToken) &&
+            await ClaimOneOfAsync(ConfirmationsPerHour, ConfirmPurpose, email, cancellationToken)) return true;
+
+        logger.LogWarning("Account {AccountId} asked for too many confirmation mails; none was sent.", accountId);
+        return false;
+    }
+
+    private async Task<bool> ClaimOneOfAsync(int count, string slot, string email, CancellationToken cancellationToken)
+    {
+        for (var i = 0; i < count; i++)
+            if (await ClaimAsync($"{slot}:{i}", email, TimeSpan.FromHours(1), cancellationToken)) return true;
         return false;
     }
 
