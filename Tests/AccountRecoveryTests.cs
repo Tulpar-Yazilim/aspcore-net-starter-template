@@ -146,18 +146,23 @@ public class AccountRecoveryTests(ApiFixture api)
     }
 
     [Fact]
-    public async Task Different_accounts_cannot_flood_one_address()
+    public async Task An_address_gets_a_few_confirmations_but_no_flood()
     {
-        var victim = NewEmail();
-        for (var i = 0; i < 3; i++)
-        {
-            var (client, _) = await api.LoginAsync();
-            await ChangeEmailAsync(client, i == 0 ? victim : victim.ToUpperInvariant()).ShouldSucceedAsync();
-        }
+        var email = NewEmail();
+        var (stranger, _) = await api.LoginAsync();
+        await ChangeEmailAsync(stranger, email).ShouldSucceedAsync();
+        await ChangeEmailAsync(stranger, email).ShouldSucceedAsync(); // too soon: no second mail
 
+        var (owner, _) = await api.LoginAsync();
+        await ChangeEmailAsync(owner, email).ShouldSucceedAsync();
+        var token = await api.Mails.TokenAsync(email, 2); // the stranger did not use up the owner's
+        await PostAsync("confirm-email", new { token }).ShouldSucceedAsync();
+        Assert.Equal(email, await EmailOfAsync(owner));
+
+        for (var i = 0; i < AccountLinkService.ConfirmationsPerHour; i++)
+            await ChangeEmailAsync((await api.LoginAsync()).Client, email).ShouldSucceedAsync();
         await WithEmailAsync(); // the queue works in order, so the requests above are done after this
-        Assert.Single(api.Mails.To(victim));
-        Assert.Empty(api.Mails.To(victim.ToUpperInvariant()));
+        Assert.Equal(AccountLinkService.ConfirmationsPerHour, api.Mails.To(email).Length);
     }
 
     [Fact]

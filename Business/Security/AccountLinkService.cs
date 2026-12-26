@@ -47,6 +47,7 @@ public class AccountLinkService(
 {
     public static readonly TimeSpan PasswordLinkLifetime = TimeSpan.FromMinutes(30);
     public static readonly TimeSpan EmailLinkLifetime = TimeSpan.FromHours(24);
+    public const int ConfirmationsPerHour = 5;
     private static readonly TimeSpan MailInterval = TimeSpan.FromMinutes(1);
 
     private const string ResetPurpose = "reset-password";
@@ -95,7 +96,7 @@ public class AccountLinkService(
     {
         var account = await db.Accounts.AsNoTracking().FirstOrDefaultAsync(
             x => x.Email == email && x.AccountStatus == AccountStatus.Active, cancellationToken);
-        if (account == null || !await IsDueAsync(ResetPurpose, email, cancellationToken)) return;
+        if (account == null || !await ClaimAsync(ResetPurpose, email, MailInterval, cancellationToken)) return;
 
         await SendAsync(account, account.Email, _urls.ResetPasswordUrl,
             CreateToken(account, ResetPurpose, account.Email, PasswordLinkLifetime),
@@ -108,7 +109,7 @@ public class AccountLinkService(
 
     private async Task SendEmailConfirmationAsync(Guid accountId, string email, CancellationToken cancellationToken)
     {
-        if (!await IsDueAsync(ConfirmPurpose, email, cancellationToken)) return;
+        if (!await MayConfirmAsync(accountId, email, cancellationToken)) return;
 
         var account = await db.Accounts.AsNoTracking().SingleAsync(x => x.Id == accountId, cancellationToken);
         await SendAsync(account, email, _urls.ConfirmEmailUrl,
@@ -121,18 +122,29 @@ public class AccountLinkService(
     }
 
     /// <summary>
-    /// One mail of a kind per address and minute, whoever asks: registering is free, so a limit per account or client
-    /// would not protect a mailbox. The queue works one by one, so requests at once cannot slip through together.
+    /// Registering is free, so a limit per account alone would not protect a mailbox. But with a single mail per
+    /// address, a stranger's request could use up the one its owner is waiting for: hence several.
+    /// </summary>
+    private async Task<bool> MayConfirmAsync(Guid accountId, string email, CancellationToken cancellationToken)
+    {
+        if (!await ClaimAsync($"{ConfirmPurpose}:{accountId}", email, MailInterval, cancellationToken)) return false;
+        for (var i = 0; i < ConfirmationsPerHour; i++)
+            if (await ClaimAsync($"{ConfirmPurpose}:{i}", email, TimeSpan.FromHours(1), cancellationToken)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// True for the first caller within the period. The queue works one by one, so requests at once cannot both get it.
     /// ponytail: instances only share this through Redis.
     /// </summary>
-    private async Task<bool> IsDueAsync(string purpose, string email, CancellationToken cancellationToken)
+    private async Task<bool> ClaimAsync(string slot, string email, TimeSpan period, CancellationToken cancellationToken)
     {
-        var due = false;
+        var claimed = false;
         var address = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(email.ToLowerInvariant())));
-        await cache.GetOrCreateAsync($"mail:{purpose}:{address}", _ => ValueTask.FromResult(due = true),
-            new HybridCacheEntryOptions { Expiration = MailInterval, LocalCacheExpiration = MailInterval },
+        await cache.GetOrCreateAsync($"mail:{slot}:{address}", _ => ValueTask.FromResult(claimed = true),
+            new HybridCacheEntryOptions { Expiration = period, LocalCacheExpiration = period },
             cancellationToken: cancellationToken);
-        return due;
+        return claimed;
     }
 
     /// <summary>The texts can be replaced per language in the Translates table.</summary>
