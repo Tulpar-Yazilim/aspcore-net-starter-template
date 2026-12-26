@@ -1,9 +1,11 @@
-using Core.Utilities.Results;
+using System;
+using Core.Security;
 using MediatR;
 
 namespace Business.Handlers.Accounts.Commands.DeleteAccount;
 
-public class DeleteAccountCommandRequest : IRequest<IResult>
+[AdminOnly]
+public class DeleteAccountCommandRequest : IRequest
 {
-    public string AccountId { get; set; }
+    public Guid AccountId { get; set; }
 }

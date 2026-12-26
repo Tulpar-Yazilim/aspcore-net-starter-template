@@ -1,4 +1,4 @@
-﻿using Business.Handlers.Accounts.Commands.ResetPassword;
+using Business.Handlers.Accounts.Commands.ResetPassword;
 using Core.Constants;
 using FluentValidation;
 
@@ -8,6 +8,7 @@ public class ResetPasswordValidator : AbstractValidator<ResetPasswordCommandRequ
 {
     public ResetPasswordValidator()
     {
+        RuleFor(m => m.AccountId).NotEmpty().WithMessage(Messages.AccountEmpty);
         RuleFor(m => m.Password).Password();
         RuleFor(m => m.ConfirmPassword).Password();
         RuleFor(m => m.Password)

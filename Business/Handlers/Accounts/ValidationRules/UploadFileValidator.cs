@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.StaticFiles;
 using System.Linq;
 using Business.Handlers.Accounts.Commands.UploadFile;
 using Core.Constants;
@@ -61,14 +62,29 @@ public class UploadFileValidator : AbstractValidator<UploadFileCommandRequest>
         "audio/midi", "audio/x-midi"
     ];
 
+    private static readonly FileExtensionContentTypeProvider MediaTypes = CreateMediaTypes();
+
+    private static FileExtensionContentTypeProvider CreateMediaTypes()
+    {
+        var types = new FileExtensionContentTypeProvider();
+        foreach (var image in new[] { "heic", "heif", "avif" }) types.Mappings[$".{image}"] = $"image/{image}";
+        foreach (var audio in new[] { "flac", "opus", "amr", "caf" }) types.Mappings[$".{audio}"] = $"audio/{audio}";
+        types.Mappings[".mkv"] = "video/x-matroska";
+        types.Mappings[".m3u8"] = "video/mp2t";
+        return types;
+    }
+
     public UploadFileValidator()
     {
-        RuleFor(x => x.File).NotNull().WithMessage(Messages.FileEmpty);
-        RuleFor(x => x.FolderPath).NotEmpty().WithMessage(Messages.FolderPathEmpty);
         RuleFor(x => x.File)
+            .Cascade(CascadeMode.Stop)
             .NotNull().WithMessage(Messages.FileEmpty)
             .Must(file => file.Length > 0).WithMessage(Messages.FileEmpty)
-            .Must(file => _allowedMimeTypes.Contains(file.ContentType.ToLower()))
+            .Must(file => _allowedMimeTypes.Contains(file.ContentType?.ToLower()))
+            .WithMessage(Messages.FileTypeNotAllowed)
+            // The browser goes by the stored extension, so an allowed MIME type on an .html file is not enough.
+            .Must(file => MediaTypes.TryGetContentType(file.FileName, out var type) && type != "image/svg+xml" &&
+                          (type.StartsWith("image/") || type.StartsWith("video/") || type.StartsWith("audio/")))
             .WithMessage(Messages.FileTypeNotAllowed);
     }
 }

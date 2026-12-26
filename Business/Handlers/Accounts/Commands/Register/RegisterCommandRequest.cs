@@ -1,9 +1,8 @@
-using Core.Utilities.Results;
 using MediatR;
 
 namespace Business.Handlers.Accounts.Commands.Register;
 
-public class RegisterCommandRequest : IRequest<IResult>
+public class RegisterCommandRequest : IRequest<RegisterCommandResult>
 {
     public string Username { get; set; }
     public string Password { get; set; }

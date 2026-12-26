@@ -1,58 +1,39 @@
-using System;
-using System.Threading;
-using System.Threading.Tasks;
-using Business.Handlers.Accounts.ValidationRules;
-using Core.Aspects.Autofac.Transaction;
-using Core.Aspects.Autofac.Validation;
+using Business.Security;
 using Core.Constants;
 using Core.Entities.Concrete;
 using Core.Entities.Dtos.Account;
 using Core.Enums;
-using Core.Utilities.Results;
-using Core.Utilities.Security.Jwt;
-using DataAccess.Abstract;
+using Core.Exceptions;
+using DataAccess;
 using Mapster;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
+using System.Threading.Tasks;
+using System.Threading;
 
 namespace Business.Handlers.Accounts.Commands.Register;
 
-public class RegisterCommandHandler(
-    IAccountRepository accountRepository,
-    ITokenHelper tokenHelper)
-    : IRequestHandler<RegisterCommandRequest, IResult>
+public class RegisterCommandHandler(AppDbContext db, SessionService sessions)
+    : IRequestHandler<RegisterCommandRequest, RegisterCommandResult>
 {
-    [TransactionScopeAspect]
-    [ValidationAspect(typeof(RegisterAccountValidator), Priority = 1)]
-    public async Task<IResult> Handle(RegisterCommandRequest request, CancellationToken cancellationToken)
+    public async Task<RegisterCommandResult> Handle(RegisterCommandRequest request, CancellationToken cancellationToken)
     {
-        var hasAlreadyAccount =
-            accountRepository.Any(x => x.Username == request.Username, true);
-        if (hasAlreadyAccount)
-            throw new ApplicationException(Messages.AccountAlreadyHave);
-
-        var hashedPassword = BCrypt.Net.BCrypt.HashPassword(request.Password);
+        // Deleted accounts keep their username. Two simultaneous requests are caught by the unique index.
+        if (await db.Accounts.IgnoreQueryFilters().AnyAsync(x => x.Username == request.Username, cancellationToken))
+            throw new ConflictException(Messages.AccountAlreadyHave);
 
         var account = new Account
         {
             AccountType = AccountType.User,
             Username = request.Username,
             AccountStatus = AccountStatus.Active,
-            Password = hashedPassword,
+            Password = CredentialService.HashPassword(request.Password),
             FirebaseToken = request.FirebaseToken
         };
+        db.Accounts.Add(account);
+        var token = sessions.Start(account);
+        await db.SaveChangesAsync(cancellationToken);
 
-        await accountRepository.AddAsync(account);
-
-        var accessToken = tokenHelper.CreateToken<AccessToken>(account);
-
-        return new SuccessDataResult<RegisterCommandResult>
-        {
-            Success = true,
-            Data = new RegisterCommandResult
-            {
-                AccessToken = accessToken,
-                Account = account.Adapt<AccountDto>(),
-            }
-        };
+        return new RegisterCommandResult { AccessToken = token, Account = account.Adapt<AccountDto>() };
     }
 }

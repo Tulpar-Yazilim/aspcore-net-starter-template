@@ -1,17 +1,16 @@
 # Tulpar ASP.NET Core Starter Templates
 
-A **layered CQRS Web API template** for .NET 10+, featuring:
+A **layered CQRS Web API template** for .NET 11+, featuring:
 
 - **4-layer architecture**: Core → DataAccess → Business → WebAPI
-- **CQRS + MediatR**: Request/handler pattern with auto-registration
-- **Autofac AOP**: Declarative cross-cutting concerns (validation, caching, transactions, authorization)
-- **MongoDB**: Document database with generic repository pattern
-- **JWT Authentication**: Bearer token auth with configurable claims-based authorization
-- **Hangfire**: Scheduled job processing (MongoDB/PostgreSQL/MSSQL/in-memory storage)
-- **SignalR**: Real-time communication hub (WebSocket support)
-- **OpenAPI/Scalar**: Interactive API docs with live examples
-- **Rate Limiting**: Per-IP request throttling (100 req/min global, 10 req/min auth endpoints)
-- **Dependency Injection**: Autofac with auto-wiring of handlers/validators
+- **CQRS + MediatR**: handlers and validators are picked up automatically; authorization and validation run in the pipeline
+- **PostgreSQL + EF Core**: migrations, soft delete, optimistic concurrency and an audit log
+- **One error format**: `application/problem+json` with stable codes, translated texts and a correlation id
+- **Sign-in**: JWT with revocable sessions, rotating refresh tokens, two-factor authentication, lockout and permissions
+- **Hangfire**: scheduled jobs (PostgreSQL, SQL Server or in-memory storage)
+- **SignalR**, **OpenAPI/Scalar**, **rate limiting**, health checks, non-root Docker image
+- **Tests and CI**: integration tests over HTTP against a real database, and rules checked by convention tests
+- **AGENTS.md**: the architecture and rules, written for people and coding agents
 
 ## Quick Start
 
@@ -31,14 +30,14 @@ dotnet new tulpar-aspcore -n MyCompanyApi \
   --HubPath "mycompany-live"
 
 cd MyCompanyApi
-dotnet build
+docker compose up -d --wait
 dotnet watch run --project ./WebAPI/WebAPI.csproj
 ```
 
 Then visit:
 - API docs: https://localhost:5001/scalar
 - OpenAPI spec: https://localhost:5001/openapi/v1.json
-- Hangfire dashboard: https://localhost:5001/jobs (basic auth from `appsettings.json`)
+- Hangfire dashboard: https://localhost:5001/jobs (when `TaskSchedulerOptions:Enabled` is true)
 
 ## Branding Options
 
@@ -54,43 +53,13 @@ Then visit:
 
 ```
 ├── Core/              # Framework utilities, plus domain models and DTOs under Core/Entities
-├── DataAccess/        # MongoDB repositories (IDocumentDbRepository<T>)
+├── DataAccess/        # AppDbContext, entity configurations, migrations
 ├── Business/          # CQRS handlers, validators, DI setup, Hangfire jobs
-└── WebAPI/            # ASP.NET Core host: controllers, middleware, OpenAPI config
+├── WebAPI/            # ASP.NET Core host: controllers, error handling, middleware, OpenAPI config
+└── Tests/             # HTTP tests against a PostgreSQL container
 ```
 
-## Key Files to Customize
-
-1. **Branding**: `WebAPI/appsettings.json` (JWT key, MongoDB URI, Hangfire creds)
-2. **Features**: Add new CQRS handlers under `Business/Handlers/<Feature>/Commands|Queries/`
-3. **Auth**: JWT claims configured in `TokenOptions`; per-operation authorization in `[SecuredOperation]` aspects
-4. **Jobs**: Register recurring Hangfire jobs in `WebAPI/Startup.cs` `AddRecurringJobs()`
-5. **SignalR**: Extend `Business/Hubs/TulparHub.cs` for real-time features
-
-## Development
-
-```bash
-# Build
-dotnet build
-
-# Run with hot reload
-dotnet dev-certs https --trust  # one-time
-dotnet watch run --project ./WebAPI/WebAPI.csproj
-
-# Docker
-docker build -t myapi . && docker run -p 8080:80 myapi
-
-# Publish to production
-dotnet publish WebAPI/WebAPI.csproj -c Release -o ./publish
-```
-
-## Learn More
-
-- See `CLAUDE.md` for architecture deep-dive, startup config, CQRS patterns, and conventions
-- .NET 10 documentation: https://learn.microsoft.com/en-us/dotnet/
-- MediatR: https://github.com/jbogard/MediatR
-- Autofac: https://autofac.readthedocs.io/
-- MongoDB C# driver: https://www.mongodb.com/docs/drivers/csharp/
+See `AGENTS.md` in the generated project for how to add a feature, the rules and deployment.
 
 ## License
 

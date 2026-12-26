@@ -3,14 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Core.Utilities.ElasticSearch.Models;
-using Core.Utilities.Results;
+using Core.Exceptions;
 using Elastic.Clients.Elasticsearch;
 using Elastic.Clients.Elasticsearch.IndexManagement;
 using Elastic.Clients.Elasticsearch.QueryDsl;
 using Elastic.Transport;
 using Elastic.Transport.Products.Elasticsearch;
 using Microsoft.Extensions.Configuration;
-using Result = Core.Utilities.Results.Result;
 
 namespace Core.Utilities.ElasticSearch;
 
@@ -26,13 +25,13 @@ public class ElasticSearchManager : IElasticSearch
         _client = new ElasticsearchClient(clientSettings);
     }
 
-    public async Task<IResult> CreateNewIndexAsync(IndexModel indexModel)
+    public async Task CreateNewIndexAsync(IndexModel indexModel)
     {
         ValidateIndexName(indexModel.IndexName);
 
         var exists = await _client.Indices.ExistsAsync(indexModel.IndexName);
         if (exists.Exists)
-            return new Result(false, new ResultMessage { Description = "Index already exists" });
+            throw new ConflictException(Constants.Messages.AlreadyExist);
 
         var response = await _client.Indices.CreateAsync(indexModel.IndexName, c =>
         {
@@ -44,14 +43,14 @@ public class ElasticSearchManager : IElasticSearch
                 c.Aliases(a => a.Add(indexModel.AliasName, new Alias()));
         });
 
-        return ToResult(response);
+        EnsureSuccess(response);
     }
 
-    public async Task<IResult> DeleteByElasticIdAsync(ElasticSearchModel model)
+    public async Task DeleteByElasticIdAsync(ElasticSearchModel model)
     {
         ValidateIndexName(model.IndexName);
         var response = await _client.DeleteAsync(new DeleteRequest(model.IndexName, model.ElasticId));
-        return ToResult(response);
+        EnsureSuccess(response);
     }
 
     public async Task<List<ElasticSearchGetModel<T>>> GetAllSearch<T>(SearchParameters parameters)
@@ -111,7 +110,7 @@ public class ElasticSearchManager : IElasticSearch
         return Map(response);
     }
 
-    public async Task<IResult> InsertAsync(ElasticSearchInsertUpdateModel model)
+    public async Task InsertAsync(ElasticSearchInsertUpdateModel model)
     {
         ValidateIndexName(model.IndexName);
         var response = await _client.IndexAsync(model.Item, i => i
@@ -119,26 +118,26 @@ public class ElasticSearchManager : IElasticSearch
             .Id(model.ElasticId)
             .Refresh(Refresh.True));
 
-        return ToResult(response);
+        EnsureSuccess(response);
     }
 
-    public async Task<IResult> InsertManyAsync(string indexName, object[] items)
+    public async Task InsertManyAsync(string indexName, object[] items)
     {
         ValidateIndexName(indexName);
         var response = await _client.BulkAsync(b => b
             .Index(indexName)
             .IndexMany(items));
 
-        return ToResult(response);
+        EnsureSuccess(response);
     }
 
-    public async Task<IResult> UpdateByElasticIdAsync(ElasticSearchInsertUpdateModel model)
+    public async Task UpdateByElasticIdAsync(ElasticSearchInsertUpdateModel model)
     {
         ValidateIndexName(model.IndexName);
         var response = await _client.UpdateAsync<object, object>(model.IndexName, model.ElasticId,
             u => u.Doc(model.Item));
 
-        return ToResult(response);
+        EnsureSuccess(response);
     }
 
     private static List<ElasticSearchGetModel<T>> Map<T>(SearchResponse<T> response) where T : class =>
@@ -148,14 +147,11 @@ public class ElasticSearchManager : IElasticSearch
             Item = h.Source
         }).ToList();
 
-    private static IResult ToResult(ElasticsearchResponse response)
+    private static void EnsureSuccess(ElasticsearchResponse response)
     {
-        var ok = response.IsValidResponse;
-        return new Result(ok, new ResultMessage
-        {
-            Code = ok ? "Success" : response.ElasticsearchServerError?.Error?.Type ?? "Error",
-            Description = ok ? "Success" : response.ElasticsearchServerError?.Error?.Reason ?? "Unknown error"
-        });
+        if (!response.IsValidResponse)
+            throw new InvalidOperationException("Elasticsearch: " +
+                (response.ElasticsearchServerError?.Error?.Reason ?? response.DebugInformation));
     }
 
     private static void ValidateIndexName(string indexName)

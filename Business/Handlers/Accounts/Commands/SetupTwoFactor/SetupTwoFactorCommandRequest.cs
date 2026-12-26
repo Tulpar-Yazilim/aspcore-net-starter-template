@@ -1,11 +1,9 @@
-using Core.Utilities.Results;
 using MediatR;
 
 namespace Business.Handlers.Accounts.Commands.SetupTwoFactor;
 
-public class SetupTwoFactorCommandRequest : IRequest<IDataResult<SetupTwoFactorCommandResult>>
+/// <summary>Creates a secret for the signed-in account. It takes effect after verify-two-factor.</summary>
+public class SetupTwoFactorCommandRequest : IRequest<SetupTwoFactorCommandResult>
 {
-    public string Username { get; set; }
     public string Password { get; set; }
-    public string? DeviceId { get; set; }
 }

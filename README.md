@@ -1,15 +1,17 @@
-# Build Project with Any Terminal
+# Tulpar ASP.NET Core Starter
 
-`> dotnet build`
+Layered CQRS Web API for .NET 11 with PostgreSQL. Needs the .NET 11 SDK and Docker.
 
-`Build succeeded.
-0 Warning(s)
-0 Error(s)`
+```bash
+docker compose up -d --wait
+dotnet dev-certs https --trust          # once
+dotnet watch run --project WebAPI       # https://localhost:5001/scalar
+dotnet test
+```
 
-# Run Api Project with Any Terminal
+Create the first admin with `ADMIN_PASSWORD='...' dotnet run --project WebAPI -- create-admin <username>`.
 
-`> dotnet dev-certs https --trust`
-`> dotnet watch run --project ./WebAPI/WebAPI.csproj`
+[AGENTS.md](AGENTS.md) describes the architecture, the rules and how to add a feature or deploy.
 
 # Use as a `dotnet new` Template
 
@@ -27,7 +29,7 @@ dotnet new install .
 Or install a packaged version (see *Packaging* below):
 
 ```bash
-dotnet new install ./nupkg/Tulpar.AspCore.Templates.1.0.0.nupkg
+dotnet new install ./nupkg/Tulpar.AspCore.Templates.2.0.0.nupkg
 ```
 
 ## Create a project
@@ -86,3 +88,15 @@ dotnet pack template-pack/Tulpar.AspCore.Templates.csproj -o ./nupkg
 The template definition lives in `.template.config/template.json`; the
 packaging project is `template-pack/Tulpar.AspCore.Templates.csproj` (it is
 deliberately not part of `TulparSoftwareStarter.sln`).
+
+# Upgrading from 1.x
+
+2.0 is a new starting point; there is no automatic upgrade for existing projects. What changed for clients:
+
+- Successful responses contain the value itself, without the `success`/`data`/`messages` wrapper. Actions without a
+  result return 204.
+- Errors are `application/problem+json` with a stable `code`, and use 401, 403, 404, 409 and 429 where 1.x sent 400.
+- Ids are UUIDs. The database is PostgreSQL; MongoDB data is not migrated.
+- `refresh-token` takes only the refresh token, and each one works once. `setup-two-factor` and `verify-two-factor` need
+  a signed-in user; `login` takes the code in `twoFactorCode`. `delete-profile` is a signed-in `POST` with a body.
+  `reset-password` is for admins.

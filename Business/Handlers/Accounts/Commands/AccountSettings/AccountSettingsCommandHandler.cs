@@ -1,36 +1,21 @@
-using System;
-using System.Threading;
-using System.Threading.Tasks;
-using Core.Constants;
 using Core.Entities.Dtos.Account;
-using Core.Enums;
-using Core.Extensions;
-using Core.Utilities.Results;
-using DataAccess.Abstract;
+using Core.Security;
+using DataAccess;
 using Mapster;
 using MediatR;
+using System.Threading.Tasks;
+using System.Threading;
 
 namespace Business.Handlers.Accounts.Commands.AccountSettings;
 
-public class AccountSettingsCommandHandler(
-    IAccountRepository accountRepository)
-    : IRequestHandler<AccountSettingsCommandRequest, IDataResult<AccountDto>>
+public class AccountSettingsCommandHandler(AppDbContext db, CurrentUser user)
+    : IRequestHandler<AccountSettingsCommandRequest, AccountDto>
 {
-    public async Task<IDataResult<AccountDto>> Handle(AccountSettingsCommandRequest request,
-        CancellationToken cancellationToken)
+    public async Task<AccountDto> Handle(AccountSettingsCommandRequest request, CancellationToken cancellationToken)
     {
-        var currentAccountId = UserInfoExtensions.GetAccountId();
-        var account =
-            await accountRepository.GetAsync(x => x.Id == currentAccountId && x.AccountStatus == AccountStatus.Active);
-        if (account == null)
-            throw new ApplicationException(Messages.AccountNotFound);
-
-
+        var account = await db.Accounts.GetOrThrowAsync(user.Id, cancellationToken);
         account.EnablePushNotifications = request.EnablePushNotifications;
-        
-        await accountRepository.UpdateAsync(account.Id, account);
-
-        var accountDto = account.Adapt<AccountDto>();
-        return new SuccessDataResult<AccountDto>(accountDto);
+        await db.SaveChangesAsync(cancellationToken);
+        return account.Adapt<AccountDto>();
     }
 }

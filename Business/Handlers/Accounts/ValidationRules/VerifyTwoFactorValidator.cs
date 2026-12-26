@@ -1,4 +1,4 @@
-﻿using Business.Handlers.Accounts.Commands.VerifyTwoFactor;
+using Business.Handlers.Accounts.Commands.VerifyTwoFactor;
 using Core.Constants;
 using FluentValidation;
 
@@ -8,8 +8,6 @@ public class VerifyTwoFactorValidator : AbstractValidator<VerifyTwoFactorCommand
 {
     public VerifyTwoFactorValidator()
     {
-        RuleFor(m => m.Username).NotEmpty().WithMessage(Messages.UsernameEmpty);
-        RuleFor(m => m.Password).Password();
         RuleFor(m => m.Code).NotEmpty().WithMessage(Messages.OtpCodeEmpty);
     }
 }

@@ -1,12 +1,16 @@
-﻿namespace Core.Constants;
+namespace Core.Constants;
 
 /// <summary>
 /// This class was created to get rid of magic strings and write more readable code.
 /// </summary>
 public static partial class Messages
 {
-    public static string OperationClaimExists => "OperationClaimExists";
-    public static string AuthorizationsDenied => "AuthorizationsDenied";
+    public static string Unauthorized => "Unauthorized";
+    public static string PermissionUnknown => "PermissionUnknown";
+    public static string ValidationFailed => "ValidationFailed";
+    public static string MalformedRequest => "MalformedRequest";
+    public static string ConcurrencyConflict => "ConcurrencyConflict";
+    public static string ValueTooLarge => "ValueTooLarge";
     public static string NotFound => "NotFound";
     public static string Added => "Added";
     public static string Deleted => "Deleted";

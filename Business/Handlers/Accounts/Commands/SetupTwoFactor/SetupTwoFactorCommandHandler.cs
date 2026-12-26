@@ -1,65 +1,37 @@
-using System;
-using System.Threading;
-using System.Threading.Tasks;
-using Business.Handlers.Accounts.ValidationRules;
 using Business.Helpers;
-using Core.Aspects.Autofac.Validation;
+using Business.Security;
 using Core.Constants;
-using Core.Entities.Concrete;
-using Core.Enums;
-using Core.Utilities.Results;
-using DataAccess.Abstract;
+using Core.Exceptions;
+using Core.Security;
+using DataAccess;
 using MediatR;
 using OtpNet;
+using System.Threading.Tasks;
+using System.Threading;
+using System;
 
 namespace Business.Handlers.Accounts.Commands.SetupTwoFactor;
 
-public class SetupTwoFactorCommandHandler(
-    IAccountRepository accountRepository)
-    : IRequestHandler<SetupTwoFactorCommandRequest, IDataResult<SetupTwoFactorCommandResult>>
+public class SetupTwoFactorCommandHandler(AppDbContext db, CurrentUser user, CredentialService credentials)
+    : IRequestHandler<SetupTwoFactorCommandRequest, SetupTwoFactorCommandResult>
 {
-    [ValidationAspect(typeof(SetupTwoFactorValidator), Priority = 1)]
-    public async Task<IDataResult<SetupTwoFactorCommandResult>> Handle(SetupTwoFactorCommandRequest request,
-        CancellationToken cancellationToken)
+    public async Task<SetupTwoFactorCommandResult> Handle(SetupTwoFactorCommandRequest request, CancellationToken cancellationToken)
     {
-        var account =
-            await accountRepository.GetAsync(x =>
-                x.Username == request.Username && x.AccountStatus == AccountStatus.Active);
-        if (account == null)
-            throw new ApplicationException(Messages.AccountNotFound);
+        var account = await db.Accounts.GetOrThrowAsync(user.Id, cancellationToken);
+        await credentials.ConfirmPasswordAsync(account, request.Password, cancellationToken);
+        // Never show the secret of an active authenticator again: whoever sees it can copy the second factor.
+        if (account.TwoFactorEnabled) throw new ConflictException(Messages.TwoFactorAlreadyEnabled);
 
-        var isPasswordMatch = BCrypt.Net.BCrypt.Verify(request.Password, account.Password);
-        if (!isPasswordMatch)
-            throw new ApplicationException(Messages.PasswordError);
+        account.TwoFactorSecretKey = Base32Encoding.ToString(KeyGeneration.GenerateRandomKey(20)); // 160-bit
+        await db.SaveChangesAsync(cancellationToken);
 
-
-        var otpUrl = GenerateOtpAuthUrl(account.Username, account.TwoFactorSecretKey, GlobalConfig.ApplicationName);
-
-        if (account.TwoFactorEnabled && !string.IsNullOrWhiteSpace(account.TwoFactorSecretKey))
-            return new SuccessDataResult<SetupTwoFactorCommandResult>(new SetupTwoFactorCommandResult
-            {
-                QrCode = QrCodeHelper.GenerateQrCodeBase64(otpUrl)
-            });
-
-        var secret = KeyGeneration.GenerateRandomKey(20); // 160-bit
-        var base32Secret = Base32Encoding.ToString(secret);
-
-        account.TwoFactorEnabled = true;
-        await accountRepository.UpdateAsync(account);
-
-        otpUrl = GenerateOtpAuthUrl(account.Username, base32Secret, GlobalConfig.ApplicationName);
-        return new SuccessDataResult<SetupTwoFactorCommandResult>(new SetupTwoFactorCommandResult
+        var issuer = Uri.EscapeDataString(GlobalConfig.ApplicationName);
+        var url = $"otpauth://totp/{issuer}:{Uri.EscapeDataString(account.Username)}" +
+                  $"?secret={account.TwoFactorSecretKey}&issuer={issuer}";
+        return new SetupTwoFactorCommandResult
         {
-            QrCode = QrCodeHelper.GenerateQrCodeBase64(otpUrl),
-            SecretKey = base32Secret
-        });
-    }
-
-    private string GenerateOtpAuthUrl(string username, string base32Secret, string issuer)
-    {
-        var account = Uri.EscapeDataString(username);
-        var escapedIssuer = Uri.EscapeDataString(issuer);
-
-        return $"otpauth://totp/{escapedIssuer}:{account}?secret={base32Secret}&issuer={escapedIssuer}";
+            QrCode = QrCodeHelper.GenerateQrCodeBase64(url),
+            SecretKey = account.TwoFactorSecretKey
+        };
     }
 }

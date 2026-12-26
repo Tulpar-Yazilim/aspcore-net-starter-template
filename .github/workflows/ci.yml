@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - run: dotnet build -c Release
+      # The build rewrites openapi/v1.json. A difference means the API changed without its document.
+      - run: git diff --exit-code -- openapi
+      # Integration tests start their own PostgreSQL container (Docker is preinstalled on the runner).
+      - run: dotnet test -c Release --no-build

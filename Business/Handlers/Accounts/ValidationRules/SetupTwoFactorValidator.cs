@@ -1,4 +1,4 @@
-﻿using Business.Handlers.Accounts.Commands.SetupTwoFactor;
+using Business.Handlers.Accounts.Commands.SetupTwoFactor;
 using Core.Constants;
 using FluentValidation;
 
@@ -8,7 +8,6 @@ public class SetupTwoFactorValidator : AbstractValidator<SetupTwoFactorCommandRe
 {
     public SetupTwoFactorValidator()
     {
-        RuleFor(m => m.Username).NotEmpty().WithMessage(Messages.UsernameEmpty);
         RuleFor(m => m.Password).Password();
     }
 }

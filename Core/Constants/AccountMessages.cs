@@ -11,11 +11,13 @@ public static partial class Messages
     public static string OtpCodeEmpty => "OtpCodeEmpty";
     public static string OtpCodeInvalid => "OtpCodeInvalid";
     public static string TwoFactorNotSetup => "TwoFactorNotSetup";
+    public static string TwoFactorAlreadyEnabled => "TwoFactorAlreadyEnabled";
     public static string TwoFactorVerifyRequired => "TwoFactorVerifyRequired";
     public static string InvalidPhrase => "InvalidPhrase";
     public static string PhrasesEmpty => "PhrasesEmpty";
     public static string BlockedAlready => "BlockedAlready";
     public static string AccountNotBlocked => "AccountNotBlocked";
+    public static string RefreshTokenInvalid => "RefreshTokenInvalid";
     public static string TokenEmpty => "TokenEmpty";
     public static string DeviceTokenEmpty => "DeviceTokenEmpty";
     public static string DeviceInformationEmpty => "DeviceInformationEmpty";

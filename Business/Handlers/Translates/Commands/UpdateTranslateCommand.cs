@@ -1,46 +1,38 @@
-﻿using System;
+using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Business.BusinessAspects;
-using Business.Handlers.Translates.ValidationRules;
-using Core.Aspects.Autofac.Caching;
-
-using Core.Aspects.Autofac.Validation;
+using Business.Helpers;
 using Core.Constants;
-
-using Core.Utilities.Results;
-using DataAccess.Abstract;
+using Core.Exceptions;
+using Core.Security;
+using DataAccess;
 using MediatR;
-using MongoDB.Bson;
+using Microsoft.EntityFrameworkCore;
 
 namespace Business.Handlers.Translates.Commands;
 
-public class UpdateTranslateCommand : IRequest<IResult>
+[RequiresPermission(Permissions.TranslatesManage)]
+public class UpdateTranslateCommand : IRequest
 {
-    public string Id { get; set; }
+    public Guid Id { get; set; }
     public string LanguageCode { get; set; }
     public string Value { get; set; }
     public string Code { get; set; }
 
-    public class UpdateTranslateCommandHandler(ITranslateRepository translateRepository)
-        : IRequestHandler<UpdateTranslateCommand, IResult>
+    public class UpdateTranslateCommandHandler(AppDbContext db, TranslationService translations)
+        : IRequestHandler<UpdateTranslateCommand>
     {
-        [AdminOperation(Priority = 1)]
-        [ValidationAspect(typeof(UpdateTranslateValidator), Priority = 2)]
-        [CacheRemoveAspect]
-        public async Task<IResult> Handle(UpdateTranslateCommand request, CancellationToken cancellationToken)
+        public async Task Handle(UpdateTranslateCommand request, CancellationToken cancellationToken)
         {
-            var translateId = ObjectId.Parse(request.Id);
-            var translate = await translateRepository.GetByIdAsync(translateId);
-            if (translate == null)
-                throw new ApplicationException(Messages.TranslateNotFound);
+            var translate = await db.Translates.FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken)
+                            ?? throw new NotFoundException(Messages.TranslateNotFound);
+            var oldLanguage = translate.Language;
 
             translate.Language = request.LanguageCode;
             translate.Value = request.Value;
             translate.Code = request.Code;
-
-            await translateRepository.UpdateAsync(translate);
-            return new SuccessResult(new ResultMessage { Code = Messages.Updated, Description = Messages.Updated });
+            await db.SaveChangesAsync(cancellationToken);
+            await translations.InvalidateAsync(cancellationToken, oldLanguage, translate.Language);
         }
     }
 }

@@ -1,41 +1,21 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
-using Business.BusinessAspects;
-using Business.Handlers.Accounts.ValidationRules;
-using Business.Helpers;
-
-using Core.Aspects.Autofac.Validation;
-using Core.Constants;
-
-using Core.Utilities.Results;
-using DataAccess.Abstract;
+using Business.Security;
+using DataAccess;
 using MediatR;
-using MongoDB.Bson;
+using System.Threading.Tasks;
+using System.Threading;
 
 namespace Business.Handlers.Accounts.Commands.ResetTwoFactor;
 
-public class ResetTwoFactorCommandHandler(
-    IAccountRepository accountRepository)
-    : IRequestHandler<ResetTwoFactorCommandRequest, IResult>
+public class ResetTwoFactorCommandHandler(AppDbContext db, SessionService sessions)
+    : IRequestHandler<ResetTwoFactorCommandRequest>
 {
-    [AdminOperation(Priority = 1)]
-    [ValidationAspect(typeof(ResetTwoFactorValidator), Priority = 2)]
-
-    public async Task<IResult> Handle(ResetTwoFactorCommandRequest request, CancellationToken cancellationToken)
+    public async Task Handle(ResetTwoFactorCommandRequest request, CancellationToken cancellationToken)
     {
-        var accountId = ObjectId.Parse(request.AccountId);
-        var account = await accountRepository.GetByIdAsync(accountId);
-        if (account == null)
-            throw new ApplicationException(Messages.AccountNotFound);
-
+        var account = await db.Accounts.GetOrThrowAsync(request.AccountId, cancellationToken);
         account.TwoFactorEnabled = false;
         account.TwoFactorSecretKey = null;
         account.Last2FaVerifiedAt = null;
-        await accountRepository.UpdateAsync(account);
-
-        return new SuccessResult();
+        await sessions.RevokeAllAsync(account.Id, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
     }
 }

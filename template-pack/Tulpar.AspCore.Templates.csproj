@@ -5,7 +5,7 @@
     contains .template.config/template.json) into an installable template package.
 
       dotnet pack template-pack/Tulpar.AspCore.Templates.csproj -o ./nupkg
-      dotnet new install ./nupkg/Tulpar.AspCore.Templates.1.0.0.nupkg
+      dotnet new install ./nupkg/Tulpar.AspCore.Templates.2.0.0.nupkg
 
     This project is intentionally NOT part of TulparSoftwareStarter.sln.
   -->
@@ -13,17 +13,17 @@
   <PropertyGroup>
     <PackageType>Template</PackageType>
     <PackageId>Tulpar.AspCore.Templates</PackageId>
-    <PackageVersion>1.1.0</PackageVersion>
+    <PackageVersion>2.0.0</PackageVersion>
     <Title>Tulpar ASP.NET Core Starter Templates</Title>
     <Authors>Tulpar Yazilim</Authors>
-    <Description>Layered ASP.NET Core Web API starter (CQRS/MediatR, Autofac, MongoDB, JWT, Hangfire, SignalR, OpenAPI/Scalar, rate limiting).</Description>
+    <Description>Layered ASP.NET Core Web API starter (CQRS/MediatR, PostgreSQL/EF Core, problem+json errors, JWT sessions with 2FA, permissions, audit log, Hangfire, SignalR, OpenAPI/Scalar, integration tests).</Description>
     <PackageTags>dotnet-new;templates;webapi;aspnetcore;cqrs;clean-architecture</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageProjectUrl>https://github.com/Tulpar-Yazilim/aspcore-net-starter-template</PackageProjectUrl>
     <RepositoryUrl>https://github.com/Tulpar-Yazilim/aspcore-net-starter-template</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
 
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IncludeContentInPack>true</IncludeContentInPack>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <NoDefaultExcludes>true</NoDefaultExcludes>
@@ -37,7 +37,7 @@
              Pack="true"
              PackagePath="\"/>
     <Content Include="..\**\*"
-             Exclude="..\template-pack\**;..\nupkg\**;..\publish\**;..\**\*.nupkg;..\publish.sh;..\publish.bat;..\CLAUDE.md;..\**\bin\**;..\**\obj\**;..\.git\**;..\.github\**;..\.idea\**;..\.vs\**;..\.vscode\**;..\.claude\**;..\**\*.user;..\**\*.suo;..\**\.DS_Store;..\WebAPI\logs\**;..\WebAPI\media\**;..\WebAPI\wwwroot\media\**">
+             Exclude="..\template-pack\**;..\nupkg\**;..\publish\**;..\**\*.nupkg;..\publish.sh;..\publish.bat;..\**\bin\**;..\**\obj\**;..\.git\**;..\.github\workflows\build.yml;..\TestResults\**;..\.idea\**;..\.vs\**;..\.vscode\**;..\.claude\**;..\**\*.user;..\**\*.suo;..\**\.DS_Store;..\WebAPI\logs\**;..\WebAPI\media\**;..\WebAPI\wwwroot\media\**">
       <Pack>true</Pack>
       <PackagePath>content\%(RecursiveDir)%(Filename)%(Extension)</PackagePath>
     </Content>

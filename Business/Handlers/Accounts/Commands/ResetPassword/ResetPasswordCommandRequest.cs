@@ -1,11 +1,13 @@
-using Core.Utilities.Results;
+using System;
+using Core.Security;
 using MediatR;
 
 namespace Business.Handlers.Accounts.Commands.ResetPassword;
 
-public class ResetPasswordCommandRequest : IRequest<IResult>
+[AdminOnly]
+public class ResetPasswordCommandRequest : IRequest
 {
-    public string AccountId { get; set; }
+    public Guid AccountId { get; set; }
     public string Password { get; set; }
     public string ConfirmPassword { get; set; }
 }

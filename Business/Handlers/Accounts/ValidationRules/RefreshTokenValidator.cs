@@ -1,4 +1,4 @@
-﻿using Business.Handlers.Accounts.Commands.RefreshToken;
+using Business.Handlers.Accounts.Commands.RefreshToken;
 using Core.Constants;
 using FluentValidation;
 
@@ -8,7 +8,6 @@ public class RefreshTokenValidator : AbstractValidator<RefreshTokenCommandReques
 {
     public RefreshTokenValidator()
     {
-        RuleFor(m => m.AccessToken).NotEmpty().WithMessage(Messages.TokenEmpty);
         RuleFor(m => m.RefreshToken).NotEmpty().WithMessage(Messages.TokenEmpty);
     }
 }

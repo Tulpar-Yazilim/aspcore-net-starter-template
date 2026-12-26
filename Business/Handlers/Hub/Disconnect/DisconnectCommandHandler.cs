@@ -3,35 +3,34 @@ using System.Threading.Tasks;
 using Business.Helpers;
 using Core.Enums;
 using Core.Extensions;
-using Core.Utilities.Results;
-using DataAccess.Abstract;
+using Microsoft.EntityFrameworkCore;
+using DataAccess;
+using System.Linq;
 using MediatR;
 
 namespace Business.Handlers.Hub.Disconnect;
 
-public class DisconnectCommandRequest : IRequest<IResult>
+public class DisconnectCommandRequest : IRequest
 {
+    public string Username { get; set; }
 }
 
 public class DisconnectCommandHandler(
-    IAccountRepository accountRepository,
+    AppDbContext db,
     ISignalRClientHelper signalRClientHelper)
-    : IRequestHandler<DisconnectCommandRequest, IResult>
+    : IRequestHandler<DisconnectCommandRequest>
 {
-    public async Task<IResult> Handle(DisconnectCommandRequest request, CancellationToken cancellationToken)
+    public async Task Handle(DisconnectCommandRequest request, CancellationToken cancellationToken)
     {
-        var username = UserInfoExtensions.GetUsername();
+        var username = request.Username;
 
-        var accounts = await accountRepository.GetListAsync(x =>
-            x.Username != username &&
-            x.AccountStatus == AccountStatus.Active
-        );
+        var usernames = await db.Accounts
+            .Where(x => x.Username != username && x.AccountStatus == AccountStatus.Active)
+            .Select(x => x.Username).ToListAsync(cancellationToken);
 
-        foreach (var account in accounts)
+        foreach (var other in usernames)
         {
-            await signalRClientHelper.SendToUserAsync(account.Username, "user_offline", new { username });
+            await signalRClientHelper.SendToUserAsync(other, "user_offline", new { username });
         }
-
-        return new SuccessResult();
     }
 }

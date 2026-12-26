@@ -1,50 +1,44 @@
-﻿using System;
+using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Business.BusinessAspects;
-using Business.Handlers.Translates.ValidationRules;
-using Core.Aspects.Autofac.Caching;
-
-using Core.Aspects.Autofac.Validation;
+using Business.Helpers;
 using Core.Constants;
-
 using Core.Entities.Concrete;
-using Core.Utilities.Results;
-using DataAccess.Abstract;
+using Core.Exceptions;
+using Core.Security;
+using DataAccess;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 
 namespace Business.Handlers.Translates.Commands;
 
-public class CreateTranslateCommand : IRequest<IResult>
+/// <summary>Returns the id of the new translation.</summary>
+[RequiresPermission(Permissions.TranslatesManage)]
+public class CreateTranslateCommand : IRequest<Guid>
 {
     public string LanguageCode { get; set; }
     public string Value { get; set; }
     public string Code { get; set; }
 
-
-    public class CreateTranslateCommandHandler(ITranslateRepository translateRepository)
-        : IRequestHandler<CreateTranslateCommand, IResult>
+    public class CreateTranslateCommandHandler(AppDbContext db, TranslationService translations)
+        : IRequestHandler<CreateTranslateCommand, Guid>
     {
-        [AdminOperation(Priority = 1)]
-        [ValidationAspect(typeof(CreateTranslateValidator), Priority = 2)]
-        [CacheRemoveAspect]
-        public async Task<IResult> Handle(CreateTranslateCommand request, CancellationToken cancellationToken)
+        public async Task<Guid> Handle(CreateTranslateCommand request, CancellationToken cancellationToken)
         {
-            var isThereTranslateRecord = translateRepository
-                .Any(u => u.Language == request.LanguageCode && u.Code == request.Code);
+            if (await db.Translates.AnyAsync(x => x.Language == request.LanguageCode && x.Code == request.Code,
+                    cancellationToken))
+                throw new ConflictException(Messages.NameAlreadyExist);
 
-            if (isThereTranslateRecord)
-                throw new ApplicationException(Messages.NameAlreadyExist);
-
-            var addedTranslate = new Translate
+            var translate = new Translate
             {
                 Language = request.LanguageCode,
                 Value = request.Value,
                 Code = request.Code
             };
-
-            await translateRepository.AddAsync(addedTranslate);
-            return new SuccessResult(new ResultMessage { Code = Messages.Added, Description = Messages.Added });
+            db.Translates.Add(translate);
+            await db.SaveChangesAsync(cancellationToken);
+            await translations.InvalidateAsync(cancellationToken, translate.Language);
+            return translate.Id;
         }
     }
 }

@@ -1,9 +1,9 @@
-﻿using Business.Handlers.Accounts.Commands.Login;
+﻿using Business.Handlers.Accounts.Commands.VerifyPassword;
 using FluentValidation;
 
 namespace Business.Handlers.Accounts.ValidationRules;
 
-public class VerifyPasswordValidator : AbstractValidator<LoginCommandRequest>
+public class VerifyPasswordValidator : AbstractValidator<VerifyPasswordCommandRequest>
 {
     public VerifyPasswordValidator()
     {

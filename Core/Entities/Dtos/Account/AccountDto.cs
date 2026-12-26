@@ -1,14 +1,13 @@
-﻿using System;
+using System;
 using System.Text.Json.Serialization;
 using Core.Enums;
-using MongoDB.Bson;
 
 namespace Core.Entities.Dtos.Account;
 
 public class AccountDto
 {
-    [JsonIgnore] public ObjectId Id { get; set; }
-    public string AccountId => Id.ToString(); 
+    [JsonIgnore] public Guid Id { get; set; }
+    public Guid AccountId => Id;
     public AccountStatus AccountStatus { get; set; }
     public AccountType AccountType { get; set; }
     public string Username { get; set; } 

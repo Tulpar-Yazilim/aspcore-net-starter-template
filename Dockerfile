@@ -1,40 +1,25 @@
-# See https://aka.ms/containerfastmode
-# ---------------- BASE ----------------
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS base
-WORKDIR /app
-
-EXPOSE 80
-EXPOSE 443
-
-# ---------------- BUILD ----------------
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
-COPY ["WebAPI/WebAPI.csproj", "WebAPI/"]
-COPY ["Business/Business.csproj", "Business/"]
-COPY ["DataAccess/DataAccess.csproj", "DataAccess/"]
-COPY ["Core/Core.csproj", "Core/"]
-
-RUN dotnet restore "WebAPI/WebAPI.csproj"
+# Restore on its own layer: it only reruns when a project file changes.
+COPY Core/Core.csproj Core/
+COPY DataAccess/DataAccess.csproj DataAccess/
+COPY Business/Business.csproj Business/
+COPY WebAPI/WebAPI.csproj WebAPI/
+RUN dotnet restore WebAPI/WebAPI.csproj
 
 COPY . .
-WORKDIR "/src/WebAPI"
-RUN dotnet build "WebAPI.csproj" -c Release -o /app/build
+RUN dotnet publish WebAPI/WebAPI.csproj -c Release -o /app --no-restore -p:OpenApiGenerateDocumentsOnBuild=false \
+    && mkdir -p /app/wwwroot/media
 
-# ---------------- PUBLISH ----------------
-FROM build AS publish
-RUN dotnet publish "WebAPI.csproj" -c Release -o /app/publish
-
-# ---------------- FINAL ----------------
-FROM base AS final
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
+COPY --from=build /app .
 
-COPY --from=publish /app/publish .
+# The app runs as a user that can write uploads and nothing else.
+RUN chown -R $APP_UID wwwroot/media
+VOLUME /app/wwwroot/media
+USER $APP_UID
 
-# Media volumes
-VOLUME ["/app/wwwroot/images", "/app/wwwroot/media"]
-
-ENV ASPNETCORE_URLS=http://*:80
-ENV ASPNETCORE_ENVIRONMENT=Production
-
+EXPOSE 8080
 ENTRYPOINT ["dotnet", "WebAPI.dll"]

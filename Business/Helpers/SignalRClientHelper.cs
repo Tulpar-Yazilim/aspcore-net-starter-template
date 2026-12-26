@@ -1,8 +1,8 @@
 using System;
 using System.Threading.Tasks;
 using Business.Hub;
-using Core.CrossCuttingConcerns.Logging.Serilog.Loggers;
-using Microsoft.AspNetCore.SignalR; 
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
 
 namespace Business.Helpers;
 
@@ -15,7 +15,7 @@ public interface ISignalRClientHelper
     Task RemoveFromGroupAsync(string connectionId, string groupName);
 }
 
-public class SignalRClientHelper(IHubContext<TulparHub> hubContext, MongoDbLogger logger)
+public class SignalRClientHelper(IHubContext<TulparHub> hubContext, ILogger<SignalRClientHelper> logger)
     : ISignalRClientHelper
 {
     public async Task SendToAllAsync(string method, object message)
@@ -26,7 +26,7 @@ public class SignalRClientHelper(IHubContext<TulparHub> hubContext, MongoDbLogge
         }
         catch (Exception ex)
         {
-            logger.Error($"An error occurred while sending message to all clients using method '{method}'", ex);
+            logger.LogError(ex, "An error occurred while sending message to all clients using method {Method}", method);
         }
     }
 
@@ -49,7 +49,7 @@ public class SignalRClientHelper(IHubContext<TulparHub> hubContext, MongoDbLogge
         }
         catch (Exception ex)
         {
-            logger.Error($"An error occurred while sending message to user '{username}' using method '{method}'", ex);
+            logger.LogError(ex, "An error occurred while sending message to user {Username} using method {Method}", username, method);
         }
     }
 
@@ -64,7 +64,7 @@ public class SignalRClientHelper(IHubContext<TulparHub> hubContext, MongoDbLogge
         }
         catch (Exception ex)
         {
-            logger.Error($"An error occurred while sending message to group '{groupName}' using method '{method}'", ex);
+            logger.LogError(ex, "An error occurred while sending message to group {GroupName} using method {Method}", groupName, method);
         }
     }
 
@@ -79,7 +79,7 @@ public class SignalRClientHelper(IHubContext<TulparHub> hubContext, MongoDbLogge
         }
         catch (Exception ex)
         {
-            logger.Error($"An error occurred while adding connection '{connectionId}' to group '{groupName}'", ex);
+            logger.LogError(ex, "An error occurred while adding connection {ConnectionId} to group {GroupName}", connectionId, groupName);
         }
     }
 
@@ -94,7 +94,7 @@ public class SignalRClientHelper(IHubContext<TulparHub> hubContext, MongoDbLogge
         }
         catch (Exception ex)
         {
-            logger.Error($"An error occurred while removing connection '{connectionId}' from group '{groupName}'", ex);
+            logger.LogError(ex, "An error occurred while removing connection {ConnectionId} from group {GroupName}", connectionId, groupName);
         }
     }
 }

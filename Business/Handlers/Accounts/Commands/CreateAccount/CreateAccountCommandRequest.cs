@@ -1,10 +1,11 @@
+using Core.Security;
 using Core.Enums;
-using Core.Utilities.Results;
 using MediatR;
 
 namespace Business.Handlers.Accounts.Commands.CreateAccount;
 
-public class CreateAccountCommandRequest : IRequest<IDataResult<CreateAccountCommandResult>>
+[AdminOnly]
+public class CreateAccountCommandRequest : IRequest<CreateAccountCommandResult>
 {
     public string? LicenseCode { get; set; }
     public AccountType? AccountType { get; set; }

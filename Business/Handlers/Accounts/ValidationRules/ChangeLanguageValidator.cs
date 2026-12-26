@@ -19,8 +19,8 @@ public class ChangeLanguageValidator : AbstractValidator<ChangeLanguageCommandRe
 
     public ChangeLanguageValidator()
     {
-        RuleFor(m => m.Language).NotEmpty().WithMessage(Messages.LanguageCodeEmpty);
         RuleFor(x => x.Language)
+            .Cascade(CascadeMode.Stop)
             .NotEmpty().WithMessage(Messages.LanguageCodeEmpty)
             .Must(lang => _allowedLanguages.Contains(lang.ToLower()))
             .WithMessage(Messages.LanguageNotFound);
