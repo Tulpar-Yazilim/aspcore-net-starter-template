@@ -69,6 +69,18 @@ dotnet new tulpar-aspcore -n Acme \
   --HubPath "acme-realtime"
 ```
 
+### Optional modules
+
+All are included by default. Turn off what the project does not need; its code, packages, settings and tests are left
+out. The first build then updates `openapi/v1.json`: commit it.
+
+| Option | Contains |
+| --- | --- |
+| `--UseElasticsearch false` | Elasticsearch client |
+| `--UseRabbitMq false` | RabbitMQ publisher and consumer |
+| `--UsePurchases false` | App Store and Google Play receipt validation |
+| `--UseNotifications false` | Firebase and Expo push notifications |
+
 (The internal `TulparHub` SignalR class name is not parameterized; rename it
 manually if desired — only the public `/hub/<HubPath>` route is templated.)
 
@@ -99,5 +111,5 @@ deliberately not part of `TulparSoftwareStarter.sln`).
 - Ids are UUIDs. The database is PostgreSQL; MongoDB data is not migrated.
 - `refresh-token` takes only the refresh token, and each one works once. `setup-two-factor` and `verify-two-factor` need
   a signed-in user; `login` takes the code in `twoFactorCode`. `delete-profile` is a signed-in `POST` with a body.
-  `reset-password` is for admins.
+  `reset-password` is for admins; owners use `forgot-password` and `reset-forgotten-password`.
 - `validate-apple-receipt` and `validate-google-receipt` need a signed-in user and no longer take `username`.

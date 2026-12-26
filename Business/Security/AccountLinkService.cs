@@ -1,6 +1,5 @@
 using System;
 using System.IdentityModel.Tokens.Jwt;
-using System.Linq;
 using System.Net;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -18,6 +17,7 @@ using Core.Utilities.Security.Jwt;
 using DataAccess;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
@@ -42,11 +42,12 @@ public class AccountLinkService(
     IMailService mail,
     TranslationService translations,
     BackgroundQueue queue,
+    HybridCache cache,
     IConfiguration configuration)
 {
     public static readonly TimeSpan PasswordLinkLifetime = TimeSpan.FromMinutes(30);
     public static readonly TimeSpan EmailLinkLifetime = TimeSpan.FromHours(24);
-    private static readonly TimeSpan PasswordMailInterval = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan MailInterval = TimeSpan.FromMinutes(1);
 
     private const string ResetPurpose = "reset-password";
     private const string ConfirmPurpose = "confirm-email";
@@ -92,15 +93,10 @@ public class AccountLinkService(
 
     private async Task SendPasswordResetAsync(string email, CancellationToken cancellationToken)
     {
-        // In one statement, so many requests at once still send a single mail.
-        var now = DateTime.UtcNow;
-        var due = await db.Accounts
-            .Where(x => x.Email == email && x.AccountStatus == AccountStatus.Active &&
-                        (x.PasswordResetSentAt == null || x.PasswordResetSentAt < now - PasswordMailInterval))
-            .ExecuteUpdateAsync(set => set.SetProperty(x => x.PasswordResetSentAt, now), cancellationToken);
-        if (due == 0) return;
+        var account = await db.Accounts.AsNoTracking().FirstOrDefaultAsync(
+            x => x.Email == email && x.AccountStatus == AccountStatus.Active, cancellationToken);
+        if (account == null || !await IsDueAsync(ResetPurpose, email, cancellationToken)) return;
 
-        var account = await db.Accounts.AsNoTracking().SingleAsync(x => x.Email == email, cancellationToken);
         await SendAsync(account, account.Email, _urls.ResetPasswordUrl,
             CreateToken(account, ResetPurpose, account.Email, PasswordLinkLifetime),
             "PasswordResetMailSubject", "Reset your password",
@@ -112,6 +108,8 @@ public class AccountLinkService(
 
     private async Task SendEmailConfirmationAsync(Guid accountId, string email, CancellationToken cancellationToken)
     {
+        if (!await IsDueAsync(ConfirmPurpose, email, cancellationToken)) return;
+
         var account = await db.Accounts.AsNoTracking().SingleAsync(x => x.Id == accountId, cancellationToken);
         await SendAsync(account, email, _urls.ConfirmEmailUrl,
             CreateToken(account, ConfirmPurpose, email, EmailLinkLifetime),
@@ -120,6 +118,21 @@ public class AccountLinkService(
             "<p>Hello {username},</p><p><a href=\"{link}\">Confirm this address</a>. The link works for 24 hours.</p>" +
             "<p>If you do not know this account, ignore this mail.</p>",
             cancellationToken);
+    }
+
+    /// <summary>
+    /// One mail of a kind per address and minute, whoever asks: registering is free, so a limit per account or client
+    /// would not protect a mailbox. The queue works one by one, so requests at once cannot slip through together.
+    /// ponytail: instances only share this through Redis.
+    /// </summary>
+    private async Task<bool> IsDueAsync(string purpose, string email, CancellationToken cancellationToken)
+    {
+        var due = false;
+        var address = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(email.ToLowerInvariant())));
+        await cache.GetOrCreateAsync($"mail:{purpose}:{address}", _ => ValueTask.FromResult(due = true),
+            new HybridCacheEntryOptions { Expiration = MailInterval, LocalCacheExpiration = MailInterval },
+            cancellationToken: cancellationToken);
+        return due;
     }
 
     /// <summary>The texts can be replaced per language in the Translates table.</summary>

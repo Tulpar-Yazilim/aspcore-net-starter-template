@@ -8,9 +8,13 @@ using Business.Jobs;
 using Business.Pipeline;
 using Business.Security;
 using Core.Security;
+//#if (UseElasticsearch)
 using Core.Utilities.ElasticSearch;
+//#endif
 using Core.Utilities.Mail;
+//#if (UseRabbitMq)
 using Core.Utilities.MessageBrokers.RabbitMq;
+//#endif
 using Core.Utilities.Security.Jwt;
 using Core.Utilities.TaskScheduler.Hangfire;
 using Core.Utilities.TaskScheduler.Hangfire.Models;
@@ -65,14 +69,22 @@ public class BusinessStartup(IConfiguration configuration, IHostEnvironment host
         services.AddSingleton<SessionMaintenanceService>();
         services.AddHostedService(provider => provider.GetRequiredService<SessionMaintenanceService>());
 
+        //#if (UseElasticsearch)
         services.AddTransient<IElasticSearch, ElasticSearchManager>();
+        //#endif
         services.AddTransient<IMailService, MailManager>();
+        //#if (UseRabbitMq)
         services.AddSingleton<IMessageBrokerHelper, MqQueueHelper>();
+        //#endif
         services.AddTransient<ISmsService, SmsServiceManager>();
+        //#if (UseNotifications)
         services.AddScoped<IFirebaseNotificationService, FirebaseNotificationService>();
         services.AddScoped<IExpoNotificationService, ExpoNotificationService>();
+        //#endif
+        //#if (UsePurchases)
         services.AddHttpClient<IApplePurchaseValidator, ApplePurchaseValidator>();
         services.AddScoped<IGooglePlayValidator, GooglePlayValidator>();
+        //#endif
 
         AddHangfire(services);
 

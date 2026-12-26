@@ -13,8 +13,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace DataAccess.Migrations;
 
 [DbContext(typeof(AppDbContext))]
-[Migration("20261226232058_AccountRecovery")]
-partial class _20261226232058_AccountRecovery
+[Migration("20261226232420_AccountRecovery")]
+partial class _20261226232420_AccountRecovery
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -75,9 +75,6 @@ partial class _20261226232058_AccountRecovery
                 b.Property<string>("Password")
                     .IsRequired()
                     .HasColumnType("text");
-
-                b.Property<DateTime?>("PasswordResetSentAt")
-                    .HasColumnType("timestamp with time zone");
 
                 b.PrimitiveCollection<List<string>>("Permissions")
                     .HasColumnType("text[]");

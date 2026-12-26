@@ -116,8 +116,11 @@ public class AccountRecoveryTests(ApiFixture api)
     [Fact]
     public async Task An_address_belongs_to_one_account_until_that_is_deleted()
     {
-        var (first, _, email) = await WithEmailAsync();
+        var (first, account) = await api.LoginAsync();
         var (second, _) = await api.LoginAsync();
+        var email = NewEmail();
+        await api.WithDbAsync(db => db.Accounts.Where(x => x.Id == account.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.Email, email)));
         await ChangeEmailAsync(second, email.ToUpperInvariant()).ShouldSucceedAsync(); // says nothing to the caller yet
         var token = await api.Mails.TokenAsync(email.ToUpperInvariant());
 
@@ -140,6 +143,36 @@ public class AccountRecoveryTests(ApiFixture api)
 
         await PostAsync("confirm-email", new { token = await api.Mails.TokenAsync(email) }).ShouldSucceedAsync();
         await api.WithDbAsync(async db => Assert.True(await db.Accounts.AnyAsync(x => x.Email == email)));
+    }
+
+    [Fact]
+    public async Task Different_accounts_cannot_flood_one_address()
+    {
+        var victim = NewEmail();
+        for (var i = 0; i < 3; i++)
+        {
+            var (client, _) = await api.LoginAsync();
+            await ChangeEmailAsync(client, i == 0 ? victim : victim.ToUpperInvariant()).ShouldSucceedAsync();
+        }
+
+        await WithEmailAsync(); // the queue works in order, so the requests above are done after this
+        Assert.Single(api.Mails.To(victim));
+        Assert.Empty(api.Mails.To(victim.ToUpperInvariant()));
+    }
+
+    [Fact]
+    public async Task A_mailbox_does_not_buy_more_guesses_at_the_second_factor()
+    {
+        var (client, account, email) = await WithEmailAsync();
+        var codes = await EnableTwoFactorAsync(client);
+        for (var i = 0; i < CredentialService.MaxFailedAttempts; i++)
+            await ApiFixture.SignInAsync(api.NewClient(), account.Username, code: "000000");
+
+        await PostAsync("forgot-password", new { email }).ShouldSucceedAsync();
+        await ResetAsync(await api.Mails.TokenAsync(email, 2)).ShouldSucceedAsync();
+
+        await ApiFixture.SignInAsync(api.NewClient(), account.Username, NewPassword, codes[0])
+            .ShouldFailAsync(HttpStatusCode.Unauthorized, "InvalidCredentials");
     }
 
     [Fact]

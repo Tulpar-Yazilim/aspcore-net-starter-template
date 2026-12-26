@@ -24,7 +24,7 @@ Done means: `dotnet build` without new warnings and `dotnet test` green.
 
 | Project | Contains |
 | --- | --- |
-| `Core` | Entities, DTOs, exceptions, permissions, `CurrentUser`, message codes, integrations (mail, Elasticsearch, RabbitMQ, Hangfire) |
+| `Core` | Entities, DTOs, exceptions, permissions, `CurrentUser`, message codes, integrations |
 | `DataAccess` | `AppDbContext`, entity configurations, migrations |
 | `Business` | Request handlers, validators, pipeline behaviours, sessions and credentials, jobs, SignalR hub. DI: `Business/Startup.cs` |
 | `WebAPI` | Controllers, error responses, authentication, middleware order (`Startup.cs`), commands (`Program.cs`) |
@@ -71,10 +71,26 @@ lists with `ToPagedAsync`.
 database on every request, so do not put them in the token. New permissions are constants in `Core/Security/Permissions`.
 Whatever takes access away from an account must call `SessionService.RevokeAllAsync` before saving.
 
-**Integrations.** Mail, SMS and queue calls return once the other side has accepted the message and throw otherwise.
-SMS has no provider yet: `SmsServiceManager` logs in Development and fails elsewhere. To read the queue, derive from
-`MqConsumer` and register it with `AddHostedService`. A validated store purchase is not yet a new one: save its
-transaction id under a unique index before granting anything.
+`Account.Email` is always a confirmed address: only `AccountLinkService` may lead to a change of it. Its links die when
+the password or address changes. A mailbox replaces the password but never the second factor.
+
+**Integrations.** Mail and SMS calls return once the other side has accepted the message and throw otherwise. SMS has no
+provider yet: `SmsServiceManager` logs in Development and fails elsewhere. Mail needs `EmailConfiguration` and, for
+account links, `AccountLinks` with the client's pages; development mail arrives at http://localhost:8025. Work that
+should not delay the response goes to `BackgroundQueue`, or to Hangfire if it must survive a restart.
+
+<!--#if (UseRabbitMq)-->
+**Queue.** `QueueMessageAsync` returns once the broker has stored the message. To read the queue, derive from
+`MqConsumer` and register it with `AddHostedService`.
+
+<!--#endif -->
+<!--#if (UsePurchases)-->
+**Purchases.** A validated store purchase is not yet a new one: save its transaction id under a unique index before
+granting anything.
+
+<!--#endif -->
+**Telemetry.** `OTEL_EXPORTER_OTLP_ENDPOINT` turns on traces, metrics and logs; `docker-compose.yml` has a viewer. Never
+put a secret in a log text or a URL path: both are exported.
 
 **SignalR.** Reach users with `ISignalRClientHelper`; a user can have several devices. `SessionMaintenanceService`
 closes connections within 30 seconds after their session ends and deletes expired sessions.
@@ -88,12 +104,16 @@ start (`SecretsGuard`). Extend the guard with every new required secret.
 **Middleware order** in `WebAPI/Startup.cs` is deliberate; the comments there say why. `SecurityBlockMiddleware` rejects
 curl and similar user agents, so probe the API with `curl -A Mozilla/5.0`. `/live` and `/ready` are exempt.
 
-**Packages.** MediatR stays at 12.5.0, the last Apache-2.0 release.
+**Packages.** MediatR stays at 12.5.0, the last Apache-2.0 release. CI treats warnings as errors.
 
 ## Deployment
 
 The image listens on 8080 as a non-root user. For each release, first run `dotnet WebAPI.dll migrate`, then start the
 new version. Behind a proxy, list its address in `ForwardedHeaders__KnownProxies__0`; otherwise all clients share the
 proxy's rate limit. Several instances need `ConnectionStrings__Redis`, shared storage for `wwwroot/media`, and a SignalR
-backplane. Google and Firebase service account files go in `WebAPI/credentials`, named like the `.example` files there, never in
+backplane.
+
+<!--#if (UsePurchases || UseNotifications)-->
+Google and Firebase service account files go in `WebAPI/credentials`, named like the `.example` files there, never in
 `wwwroot`. Git, the image and the template package leave them out: mount them at `/app/credentials`.
+<!--#endif -->

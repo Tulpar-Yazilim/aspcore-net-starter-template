@@ -6,8 +6,12 @@
     </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="BCrypt.Net-Next" Version="4.2.1"/> 
+        <!--#if (UseNotifications)-->
         <PackageReference Include="FirebaseAdmin" Version="3.7.1" />
+        <!--#endif -->
+        <!--#if (UsePurchases)-->
         <PackageReference Include="Google.Apis.AndroidPublisher.v3" Version="1.79.0.4359" />
+        <!--#endif -->
 
         <PackageReference Include="Mapster" Version="10.0.16"/>
         <PackageReference Include="FluentValidation" Version="12.2.0"/>

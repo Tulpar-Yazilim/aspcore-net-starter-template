@@ -71,6 +71,7 @@ public sealed class ApiFixture : WebApplicationFactory<WebAPI.Startup>, IAsyncLi
         builder.ConfigureServices(services =>
         {
             services.AddSingleton<IStartupFilter, ClientIpFilter>();
+            services.AddControllers().AddApplicationPart(typeof(FailureController).Assembly);
             services.AddSingleton<IMailService>(Mails); // registered last, so it replaces the real one
         });
     }

@@ -23,7 +23,8 @@ public class ResetForgottenPasswordCommandHandler(AppDbContext db, AccountLinkSe
     {
         var account = await links.ReadPasswordResetAsync(request.Token, cancellationToken);
         account.Password = CredentialService.HashPassword(request.Password);
-        account.LockedUntil = null;
+        // With a second factor, the lock also limits guessing its code: a mailbox must not buy new attempts.
+        if (!account.TwoFactorEnabled) account.LockedUntil = null;
         await sessions.RevokeAllAsync(account.Id, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }

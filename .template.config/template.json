@@ -61,6 +61,30 @@
       "replaces": "tulpar-app",
       "defaultValue": "tulpar-app",
       "description": "SignalR hub endpoint segment (mapped at /hub/<HubPath>)."
+    },
+    "UseElasticsearch": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "true",
+      "description": "Include the Elasticsearch client."
+    },
+    "UseRabbitMq": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "true",
+      "description": "Include the RabbitMQ publisher and consumer."
+    },
+    "UsePurchases": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "true",
+      "description": "Include App Store and Google Play receipt validation."
+    },
+    "UseNotifications": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "true",
+      "description": "Include Firebase and Expo push notifications."
     }
   },
   "sources": [
@@ -90,6 +114,39 @@
             "WebAPI/media/**",
             "WebAPI/wwwroot/media/**",
             "WebAPI/credentials/*.json"
+          ]
+        },
+        {
+          "condition": "(!UseElasticsearch)",
+          "exclude": [
+            "Core/Utilities/ElasticSearch/**"
+          ]
+        },
+        {
+          "condition": "(!UseRabbitMq)",
+          "exclude": [
+            "Core/Utilities/MessageBrokers/**",
+            "Tests/RabbitMqTests.cs"
+          ]
+        },
+        {
+          "condition": "(!UsePurchases)",
+          "exclude": [
+            "Business/Handlers/InAppPurchase/**",
+            "Business/Helpers/ApplePurchaseValidator.cs",
+            "Business/Helpers/GooglePlayValidator.cs",
+            "WebAPI/Controllers/InAppPurchaseController.cs",
+            "WebAPI/credentials/google-services.json.example",
+            "Tests/ApplePurchaseTests.cs"
+          ]
+        },
+        {
+          "condition": "(!UseNotifications)",
+          "exclude": [
+            "Business/Handlers/Notification/**",
+            "Business/Helpers/FirebaseNotificationService.cs",
+            "Business/Helpers/ExpoNotificationService.cs",
+            "WebAPI/credentials/firebase-config.json.example"
           ]
         }
       ]

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text;
 using System.Threading.Tasks;
@@ -44,16 +45,21 @@ public class TelemetryTests(ApiFixture api)
             await client.PostAsJsonAsync("/api/account/login?token=query-secret",
                 new { username = "traced-user", password = "Body!Secret1", deviceId = "d" });
             await client.GetAsync("/ready");
+            using var outgoing = new HttpClient();
+            await Assert.ThrowsAsync<HttpRequestException>(() => // nothing listens there; the attempt is traced too
+                outgoing.GetAsync("http://127.0.0.1:9/products/p/tokens/purchase-secret"));
         } // disposing sends what is waiting
 
         var traces = string.Concat(received.Where(x => x.Path == "/v1/traces").Select(x => x.Body));
         Assert.Contains("api/Account/login", traces, System.StringComparison.OrdinalIgnoreCase);
         Assert.Contains("FROM \"Accounts\"", traces);
-        Assert.DoesNotContain("/ready", traces);
+        Assert.Contains("/products/p/tokens/REDACTED", traces);
+        Assert.DoesNotMatch("/ready(?!z)", traces); // /readyz: a container of another test, which is traced here too
         Assert.Contains(received, x => x.Path == "/v1/metrics");
         Assert.All(received, x =>
         {
             Assert.DoesNotContain("query-secret", x.Body);
+            Assert.DoesNotContain("purchase-secret", x.Body);
             Assert.DoesNotContain("Body!Secret1", x.Body);
             Assert.DoesNotContain("traced-user", x.Body);
         });

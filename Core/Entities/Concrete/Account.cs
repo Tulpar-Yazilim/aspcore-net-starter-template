@@ -18,9 +18,6 @@ public class Account : BaseEntity
     /// <summary>Always confirmed: AccountLinkService stores it only after its owner opened a mailed link.</summary>
     [EmailAddress, StringLength(250)] public string Email { get; set; }
 
-    /// <summary>Limits how often someone else can have a reset mail sent.</summary>
-    public DateTime? PasswordResetSentAt { get; set; }
-
     [Phone] public string Phone { get; set; }
 
     [NotAudited] public string FirebaseToken { get; set; }

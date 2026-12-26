@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Core.Constants;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,7 +14,7 @@ namespace WebAPI;
 /// Traces, metrics and logs for any OpenTelemetry collector. Off until the standard OTEL_EXPORTER_OTLP_ENDPOINT
 /// variable names one; the other OTEL_ variables (headers, protocol, sampler) work too.
 /// </summary>
-public static class Telemetry
+public static partial class Telemetry
 {
     /// <summary>SQL is recorded without parameter values, and query strings in URLs are redacted.</summary>
     public static void AddTelemetry(this IServiceCollection services, IConfiguration configuration)
@@ -26,7 +27,9 @@ public static class Telemetry
             .WithTracing(tracing => tracing
                 .AddAspNetCoreInstrumentation(options => options.Filter = context =>
                     context.Request.Path != "/live" && context.Request.Path != "/ready")
-                .AddHttpClientInstrumentation()
+                .AddHttpClientInstrumentation(options => options.EnrichWithHttpRequestMessage = (activity, request) =>
+                    activity.SetTag("url.full", TokenInPath().Replace(activity.GetTagItem("url.full") as string ?? "",
+                        "/tokens/REDACTED")))
                 .AddNpgsql())
             .WithMetrics(metrics => metrics
                 .AddAspNetCoreInstrumentation()
@@ -40,4 +43,8 @@ public static class Telemetry
             })
             .UseOtlpExporter();
     }
+
+    /// <summary>Google Play has the purchase token in the path.</summary>
+    [GeneratedRegex("/tokens/[^/?]+")]
+    private static partial Regex TokenInPath();
 }

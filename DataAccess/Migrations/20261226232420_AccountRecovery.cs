@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore.Migrations;
 
@@ -7,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace DataAccess.Migrations;
 
 /// <inheritdoc />
-public partial class _20261226232058_AccountRecovery : Migration
+public partial class _20261226232420_AccountRecovery : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -21,12 +20,6 @@ public partial class _20261226232058_AccountRecovery : Migration
             oldClrType: typeof(string),
             oldType: "text",
             oldNullable: true);
-
-        migrationBuilder.AddColumn<DateTime>(
-            name: "PasswordResetSentAt",
-            table: "Accounts",
-            type: "timestamp with time zone",
-            nullable: true);
 
         migrationBuilder.AddColumn<List<string>>(
             name: "RecoveryCodes",
@@ -48,10 +41,6 @@ public partial class _20261226232058_AccountRecovery : Migration
     {
         migrationBuilder.DropIndex(
             name: "IX_Accounts_Email",
-            table: "Accounts");
-
-        migrationBuilder.DropColumn(
-            name: "PasswordResetSentAt",
             table: "Accounts");
 
         migrationBuilder.DropColumn(

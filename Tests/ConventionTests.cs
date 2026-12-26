@@ -32,8 +32,10 @@ public class ConventionTests(ApiFixture api)
             // Anonymous
             "LoginCommandRequest", "RefreshTokenCommandRequest", "RegisterCommandRequest", "ForgotPasswordCommandRequest",
             "ResetForgottenPasswordCommandRequest", "ConfirmEmailCommandRequest",
+            //#if (UsePurchases)
             // Only ask the store about a purchase, and grant nothing
             "ValidateAppleReceiptCommandRequest", "ValidateGoogleReceiptCommandRequest",
+            //#endif
             // Act on the caller's own account only
             "AccountSettingsCommandRequest", "ChangeEmailCommandRequest", "DisableTwoFactorCommandRequest",
             "ChangeLanguageCommandRequest", "ChangePasswordCommandRequest",
