@@ -11,7 +11,7 @@ namespace Business.Helpers;
 
 public interface IGooglePlayValidator
 {
-    Task<ProductPurchase?> ValidatePurchaseAsync(string packageName, string productId, string purchaseToken);
+    Task<ProductPurchase> ValidatePurchaseAsync(string packageName, string productId, string purchaseToken);
 }
 
 public class GooglePlayValidator : IGooglePlayValidator
@@ -20,8 +20,10 @@ public class GooglePlayValidator : IGooglePlayValidator
 
     public GooglePlayValidator(IWebHostEnvironment env)
     {
-        var credential = GoogleCredential
-            .FromFile(Path.Combine(env.ContentRootPath, "credentials", "google-services.json"))
+        var credential = CredentialFactory
+            .FromFile<ServiceAccountCredential>(
+                Path.Combine(env.ContentRootPath, "credentials", "google-services.json"))
+            .ToGoogleCredential()
             .CreateScoped(AndroidPublisherService.Scope.Androidpublisher);
 
         _service = new AndroidPublisherService(new BaseClientService.Initializer
@@ -31,7 +33,7 @@ public class GooglePlayValidator : IGooglePlayValidator
         });
     }
 
-    public async Task<ProductPurchase?> ValidatePurchaseAsync(string packageName, string productId,
+    public async Task<ProductPurchase> ValidatePurchaseAsync(string packageName, string productId,
         string purchaseToken)
     {
         var request = _service.Purchases.Products.Get(packageName, productId, purchaseToken);

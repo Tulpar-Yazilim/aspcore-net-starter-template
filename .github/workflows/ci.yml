@@ -16,6 +16,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '11.0.x'
+      # Warnings are errors here (Directory.Build.props).
       - run: dotnet build -c Release
       # The build rewrites openapi/v1.json. A difference means the API changed without its document.
       - run: git diff --exit-code -- openapi
