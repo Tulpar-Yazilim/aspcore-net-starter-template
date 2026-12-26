@@ -16,7 +16,6 @@ using Core.Utilities.TaskScheduler.Hangfire.Models;
 using Core.Utilities.Transformers;
 using Hangfire;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Business.Jobs;
 using WebAPI.Errors;
 using WebAPI.Security;
 using HangfireBasicAuthenticationFilter;
@@ -260,7 +259,6 @@ public class Startup(IConfiguration configuration, IHostEnvironment hostEnvironm
                 ]
             });
 
-            AddRecurringJobs(app.ApplicationServices);
         }
  
         app.UseEndpoints(endpoints =>
@@ -279,17 +277,5 @@ public class Startup(IConfiguration configuration, IHostEnvironment hostEnvironm
         options.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
         options.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
         options.DictionaryKeyPolicy = JsonNamingPolicy.CamelCase;
-    }
-
-    private static void AddRecurringJobs(IServiceProvider services)
-    {
-        var recurringJobService = services.GetRequiredService<IRecurringJobService>();
-
-        recurringJobService.AddOrUpdate<SessionCleanupJob>(
-            "cleanup-sessions",
-            job => job.ExecuteAsync(),
-            "0 3 * * *",
-            TimeZoneInfo.Utc
-        );
     }
 }

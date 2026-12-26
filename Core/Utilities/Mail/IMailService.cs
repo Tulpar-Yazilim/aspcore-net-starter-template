@@ -1,6 +1,10 @@
-﻿namespace Core.Utilities.Mail;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Core.Utilities.Mail;
 
 public interface IMailService
 {
-    void Send(EmailMessage emailMessage);
+    /// <summary>Returns once the server has accepted the message; throws otherwise.</summary>
+    Task SendAsync(EmailMessage emailMessage, CancellationToken cancellationToken = default);
 }

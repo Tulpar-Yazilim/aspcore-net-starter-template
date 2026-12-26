@@ -24,12 +24,6 @@
         <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="11.0.1"/>
         <PackageReference Include="Otp.NET" Version="1.4.1"/>
         <PackageReference Include="QRCoder" Version="1.10.0" />
-        <PackageReference Include="QuestPDF" Version="2026.9.2" />
-        <PackageReference Include="Refit" Version="12.1.0"/>
-        <PackageReference Include="System.ServiceModel.Duplex" Version="6.0.0"/>
-        <PackageReference Include="System.ServiceModel.Http" Version="10.1.0" />
-        <PackageReference Include="System.ServiceModel.NetTcp" Version="10.1.0" />
-        <PackageReference Include="System.ServiceModel.Security" Version="6.0.0"/>
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="..\DataAccess\DataAccess.csproj"/>

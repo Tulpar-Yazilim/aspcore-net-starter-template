@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json.Serialization;
 using Core.Enums;
 
@@ -18,5 +19,6 @@ public class AccountDetailDto
     public bool EnablePushNotifications { get; set; }
     public string PhotoUrl { get; set; }
     public bool TwoFactorEnabled { get; set; }
+    public List<string> Permissions { get; set; }
     public DateTime? Last2FaVerifiedAt { get; set; }
 }

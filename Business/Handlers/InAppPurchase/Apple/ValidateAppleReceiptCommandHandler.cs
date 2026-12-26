@@ -41,7 +41,7 @@ public class ValidateAppleReceiptCommandHandler(
                 x.Username == request.Username && x.AccountStatus == AccountStatus.Active, cancellationToken))
             throw new NotFoundException(Messages.AccountNotFound);
 
-        var result = await applePurchaseValidator.ValidateAsync(request.ReceiptData);
+        var result = await applePurchaseValidator.ValidateAsync(request.ReceiptData, cancellationToken);
         if (result == null)
             throw new BadRequestException(Messages.ReceiptValidationFailed);
 
