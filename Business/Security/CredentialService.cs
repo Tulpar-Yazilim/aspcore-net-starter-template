@@ -1,0 +1,97 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Core.Constants;
+using Core.Entities.Concrete;
+using Core.Enums;
+using Core.Exceptions;
+using DataAccess;
+using Microsoft.EntityFrameworkCore;
+using OtpNet;
+
+namespace Business.Security;
+
+/// <summary>Checks passwords and authenticator codes, and locks an account after repeated failures.</summary>
+public class CredentialService(AppDbContext db)
+{
+    public const int MaxFailedAttempts = 5;
+    public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
+
+    // Compared against when the account does not exist, so both cases take the same time.
+    private static readonly string DummyHash = HashPassword(Guid.NewGuid().ToString());
+
+    public static string HashPassword(string password) => BCrypt.Net.BCrypt.HashPassword(password);
+
+    /// <summary>
+    /// Returns the account, or throws InvalidCredentials for an unknown user, a wrong password and a locked
+    /// account alike: the response must not reveal which usernames exist.
+    /// </summary>
+    public async Task<Account> SignInAsync(string username, string password, string twoFactorCode,
+        CancellationToken cancellationToken)
+    {
+        var account = await db.Accounts.FirstOrDefaultAsync(
+            x => x.Username == username && x.AccountStatus == AccountStatus.Active, cancellationToken);
+
+        var passwordMatches = BCrypt.Net.BCrypt.Verify(password, account?.Password ?? DummyHash);
+        if (account == null || account.LockedUntil > DateTime.UtcNow)
+            throw new UnauthorizedException(Messages.InvalidCredentials);
+
+        if (!passwordMatches)
+        {
+            await RecordFailureAsync(account.Id, cancellationToken);
+            throw new UnauthorizedException(Messages.InvalidCredentials);
+        }
+
+        if (account.TwoFactorEnabled)
+        {
+            if (string.IsNullOrWhiteSpace(twoFactorCode))
+                throw new UnauthorizedException(Messages.TwoFactorVerifyRequired);
+            if (!await TryUseCodeAsync(account, twoFactorCode, cancellationToken))
+            {
+                await RecordFailureAsync(account.Id, cancellationToken);
+                throw new UnauthorizedException(Messages.OtpCodeInvalid);
+            }
+        }
+
+        if (account.FailedLoginAttempts > 0)
+            await db.Accounts.Where(x => x.Id == account.Id).ExecuteUpdateAsync(
+                set => set.SetProperty(x => x.FailedLoginAttempts, 0), cancellationToken);
+
+        return account;
+    }
+
+    /// <summary>For a signed-in owner confirming a sensitive action. Failures count towards the lockout too.</summary>
+    public async Task ConfirmPasswordAsync(Account account, string password, CancellationToken cancellationToken)
+    {
+        if (account.LockedUntil > DateTime.UtcNow) throw new BadRequestException(Messages.PasswordError);
+        if (BCrypt.Net.BCrypt.Verify(password, account.Password)) return;
+
+        await RecordFailureAsync(account.Id, cancellationToken);
+        throw new BadRequestException(Messages.PasswordError);
+    }
+
+    /// <summary>Each code is accepted once, even when two requests send it at the same time.</summary>
+    public async Task<bool> TryUseCodeAsync(Account account, string code, CancellationToken cancellationToken)
+    {
+        var totp = new Totp(Base32Encoding.ToBytes(account.TwoFactorSecretKey));
+        if (!totp.VerifyTotp(code, out var step, VerificationWindow.RfcSpecifiedNetworkDelay)) return false;
+
+        return await db.Accounts.Where(x => x.Id == account.Id && x.TwoFactorLastStep < step)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(x => x.TwoFactorLastStep, step)
+                .SetProperty(x => x.Last2FaVerifiedAt, DateTime.UtcNow), cancellationToken) == 1;
+    }
+
+    // ponytail: the lock is per account, so someone who knows a username can keep its owner locked out (the "auth"
+    // rate limit slows that down). Track failures per account + IP if it becomes a problem.
+    private Task RecordFailureAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        DateTime? lockUntil = DateTime.UtcNow.Add(LockoutDuration);
+        return db.Accounts.Where(x => x.Id == accountId).ExecuteUpdateAsync(set => set
+            .SetProperty(x => x.LockedUntil,
+                x => x.FailedLoginAttempts + 1 >= MaxFailedAttempts ? lockUntil : x.LockedUntil)
+            .SetProperty(x => x.FailedLoginAttempts,
+                x => x.FailedLoginAttempts + 1 >= MaxFailedAttempts ? 0 : x.FailedLoginAttempts + 1), cancellationToken);
+    }
+}

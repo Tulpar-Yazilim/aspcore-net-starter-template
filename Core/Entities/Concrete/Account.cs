@@ -1,26 +1,48 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using Core.Enums;
-using MongoDB.Bson.Serialization.Attributes;
 
 namespace Core.Entities.Concrete;
 
-public class Account : DocumentDbEntity
+public class Account : BaseEntity
 {
     public AccountStatus AccountStatus { get; set; }
     public AccountType AccountType { get; set; }
-    [BsonRequired] public string Username { get; set; }
-    [BsonRequired] public string Password { get; set; }
-    [EmailAddress] public string Email { get; set; }
-    [Phone] public string Phone { get; set; }
-    public string FirebaseToken { get; set; }
-    [StringLength(2)] public string Language { get; set; } = "en";
-    public bool EnablePushNotifications { get; set; } = true;
-    public string PhotoUrl { get; set; }
-    public DeviceInformation DeviceInformation { get; set; }
-    public bool TwoFactorEnabled { get; set; } = false;
-    public string TwoFactorSecretKey { get; set; } // Authenticator base32 secret
 
-    [BsonDateTimeOptions(Kind = DateTimeKind.Utc)]
-    public DateTime? Last2FaVerifiedAt { get; set; } // Optional, for information
+    [Required, StringLength(250)] public string Username { get; set; }
+
+    /// <summary>BCrypt hash.</summary>
+    [Required, NotAudited] public string Password { get; set; }
+
+    [EmailAddress] public string Email { get; set; }
+
+    [Phone] public string Phone { get; set; }
+
+    [NotAudited] public string FirebaseToken { get; set; }
+
+    [StringLength(2)] public string Language { get; set; } = "en";
+
+    public bool EnablePushNotifications { get; set; } = true;
+
+    public string PhotoUrl { get; set; }
+
+    /// <summary>Values from Core.Security.Permissions. Not needed for admins.</summary>
+    public List<string> Permissions { get; set; } = [];
+
+    public DeviceInformation DeviceInformation { get; set; }
+
+    /// <summary>True once the owner has confirmed the secret with a code. Only then does login ask for one.</summary>
+    public bool TwoFactorEnabled { get; set; }
+
+    /// <summary>Authenticator base32 secret.</summary>
+    [NotAudited] public string TwoFactorSecretKey { get; set; }
+
+    /// <summary>The last accepted time step, so a code works only once.</summary>
+    public long TwoFactorLastStep { get; set; }
+
+    public DateTime? Last2FaVerifiedAt { get; set; }
+
+    public int FailedLoginAttempts { get; set; }
+    public DateTime? LockedUntil { get; set; }
 }

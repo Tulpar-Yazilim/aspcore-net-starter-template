@@ -1,4 +1,4 @@
-﻿using Business.Handlers.Accounts.Commands.ChangeAccountStatus;
+using Business.Handlers.Accounts.Commands.ChangeAccountStatus;
 using Core.Constants;
 using FluentValidation;
 
@@ -9,5 +9,6 @@ public class ChangeAccountStatusValidator : AbstractValidator<ChangeAccountStatu
     public ChangeAccountStatusValidator()
     {
         RuleFor(m => m.AccountId).NotEmpty().WithMessage(Messages.AccountEmpty);
+        RuleFor(m => m.Status).IsInEnum();
     }
 }

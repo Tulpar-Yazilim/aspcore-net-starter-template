@@ -21,7 +21,7 @@ public class GooglePlayValidator : IGooglePlayValidator
     public GooglePlayValidator(IWebHostEnvironment env)
     {
         var credential = GoogleCredential
-            .FromFile(Path.Combine(env.WebRootPath, "google-services.json"))
+            .FromFile(Path.Combine(env.ContentRootPath, "credentials", "google-services.json"))
             .CreateScoped(AndroidPublisherService.Scope.Androidpublisher);
 
         _service = new AndroidPublisherService(new BaseClientService.Initializer

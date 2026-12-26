@@ -1,11 +1,13 @@
+using System;
+using Core.Security;
 using Core.Enums;
-using Core.Utilities.Results;
 using MediatR;
 
 namespace Business.Handlers.Accounts.Commands.ChangeAccountStatus;
 
-public class ChangeAccountStatusCommandRequest : IRequest<IResult>
+[AdminOnly]
+public class ChangeAccountStatusCommandRequest : IRequest
 {
-    public string AccountId { get; set; }
+    public Guid AccountId { get; set; }
     public AccountStatus Status { get; set; }
 }

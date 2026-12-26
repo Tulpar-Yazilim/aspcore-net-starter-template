@@ -1,10 +1,9 @@
 using Core.Entities.Dtos.Account;
-using Core.Utilities.Results;
 using MediatR;
 
 namespace Business.Handlers.Accounts.Commands.AccountSettings;
 
-public class AccountSettingsCommandRequest : IRequest<IDataResult<AccountDto>>
+public class AccountSettingsCommandRequest : IRequest<AccountDto>
 {
     public bool VoiceTransformer { get; set; }
     public bool EnableScreenShots { get; set; }

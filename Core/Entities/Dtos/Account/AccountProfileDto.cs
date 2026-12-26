@@ -1,13 +1,13 @@
+using System;
 using System.Text.Json.Serialization;
 using Core.Helpers;
-using MongoDB.Bson;
 
 namespace Core.Entities.Dtos.Account;
 
 public class AccountProfileDto
 {
-    [JsonIgnore] public ObjectId Id { get; set; }
-    public string AccountId => Id.ToString();
+    [JsonIgnore] public Guid Id { get; set; }
+    public Guid AccountId => Id;
 
     public string Username { get; set; }
     public string ProfileQrCodeLink => GenerateQrCodeHelper.Generate(Username);

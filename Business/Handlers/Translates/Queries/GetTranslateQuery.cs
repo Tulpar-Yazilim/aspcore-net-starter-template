@@ -1,38 +1,37 @@
-﻿using System.Threading;
+using System;
+using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Business.Helpers;
-
-
-using Core.Entities.Concrete;
-using Core.Utilities.Results;
-using DataAccess.Abstract;
+using Core.Constants;
+using Core.Entities.Dtos;
+using Core.Exceptions;
+using DataAccess;
 using MediatR;
-using MongoDB.Bson;
+using Microsoft.EntityFrameworkCore;
 
 namespace Business.Handlers.Translates.Queries;
 
-public class GetTranslateQuery : IRequest<IDataResult<Translate>>
+/// <summary>Looks a translation up by id, or else by code and language (default: the caller's).</summary>
+public class GetTranslateQuery : IRequest<TranslateDto>
 {
-    public ObjectId? Id { get; set; }
-    public string? Code { get; set; }
-    public string? Language { get; set; }
+    public Guid? Id { get; set; }
+    public string Code { get; set; }
+    public string Language { get; set; }
 
-    public class GetTranslateQueryHandler(ITranslateRepository translateRepository, ILanguageHelper languageHelper)
-        : IRequestHandler<GetTranslateQuery, IDataResult<Translate>>
+    public class GetTranslateQueryHandler(AppDbContext db, ILanguageHelper languageHelper)
+        : IRequestHandler<GetTranslateQuery, TranslateDto>
     {
-        public async Task<IDataResult<Translate>> Handle(GetTranslateQuery request, CancellationToken cancellationToken)
+        public async Task<TranslateDto> Handle(GetTranslateQuery request, CancellationToken cancellationToken)
         {
-            Translate translate = null;
-            if (request.Id.HasValue)
-                translate = await translateRepository.GetAsync(p => p.Id == request.Id);
-            else
-            {
-                var acceptLanguage = request.Language ?? languageHelper.GetAcceptLanguageWithDefaultRules();
-                translate = await translateRepository.GetAsync(p =>
-                    p.Code == request.Code && p.Language == acceptLanguage);
-            }
+            var language = request.Language ?? languageHelper.GetAcceptLanguageWithDefaultRules();
+            var translates = request.Id is { } id
+                ? db.Translates.Where(x => x.Id == id)
+                : db.Translates.Where(x => x.Code == request.Code && x.Language == language);
 
-            return new SuccessDataResult<Translate>(translate);
+            return await translates.Select(x => new TranslateDto(x.Id, x.Language, x.Code, x.Value))
+                       .FirstOrDefaultAsync(cancellationToken)
+                   ?? throw new NotFoundException(Messages.TranslateNotFound);
         }
     }
 }

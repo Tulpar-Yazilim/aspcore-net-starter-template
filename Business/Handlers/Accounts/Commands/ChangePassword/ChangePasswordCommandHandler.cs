@@ -1,39 +1,22 @@
-using System;
-using System.Threading;
-using System.Threading.Tasks;
-using Business.Handlers.Accounts.ValidationRules;
-using Core.Aspects.Autofac.Validation;
-using Core.Constants;
-using Core.Extensions;
-using Core.Utilities.Results;
-using DataAccess.Abstract;
+using Business.Security;
+using Core.Security;
+using DataAccess;
 using MediatR;
+using System.Threading.Tasks;
+using System.Threading;
 
 namespace Business.Handlers.Accounts.Commands.ChangePassword;
 
-public class ChangePasswordCommandHandler(
-    IAccountRepository accountRepository)
-    : IRequestHandler<ChangePasswordCommandRequest, IResult>
+public class ChangePasswordCommandHandler(AppDbContext db, CurrentUser user, CredentialService credentials, SessionService sessions)
+    : IRequestHandler<ChangePasswordCommandRequest>
 {
-    [ValidationAspect(typeof(ChangePasswordValidator), Priority = 1)]
-    public async Task<IResult> Handle(ChangePasswordCommandRequest request, CancellationToken cancellationToken)
+    public async Task Handle(ChangePasswordCommandRequest request, CancellationToken cancellationToken)
     {
-        var currentAccountId = UserInfoExtensions.GetAccountId();
+        var account = await db.Accounts.GetOrThrowAsync(user.Id, cancellationToken);
+        await credentials.ConfirmPasswordAsync(account, request.CurrentPassword, cancellationToken);
 
-        var account =
-            await accountRepository.GetByIdAsync(currentAccountId);
-        if (account == null)
-            throw new ApplicationException(Messages.AccountNotFound);
-
-        var isPasswordMatch = BCrypt.Net.BCrypt.Verify(request.CurrentPassword, account!.Password);
-        if (!isPasswordMatch)
-            throw new ApplicationException(Messages.PasswordError);
-
-        var hashedPassword = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
-        account.Password = hashedPassword;
-
-        await accountRepository.UpdateAsync(account.Id, account);
-
-        return new SuccessResult(new ResultMessage { Code = Messages.Updated, Description = Messages.Updated });
+        account.Password = CredentialService.HashPassword(request.NewPassword);
+        await sessions.RevokeAllAsync(account.Id, cancellationToken, except: user.SessionId);
+        await db.SaveChangesAsync(cancellationToken);
     }
 }

@@ -2,18 +2,18 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Business.Helpers;
-using Core.Aspects.Autofac.Validation;
 using Core.Constants;
 using Core.Enums;
-using Core.Utilities.Results;
-using DataAccess.Abstract;
 using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using DataAccess;
+using Core.Exceptions;
 using MediatR;
 
 
 namespace Business.Handlers.InAppPurchase.Apple;
 
-public class ValidateAppleReceiptCommandRequest : IRequest<IResult>
+public class ValidateAppleReceiptCommandRequest : IRequest<AppleInAppPurchase>
 {
     public string ReceiptData { get; set; }
     public string Username { get; set; }
@@ -32,22 +32,19 @@ public class ValidateAppleReceiptValidator : AbstractValidator<ValidateAppleRece
 
 public class ValidateAppleReceiptCommandHandler(
     IApplePurchaseValidator applePurchaseValidator,
-    IAccountRepository accountRepository,
-    IMediator mediator)
-    : IRequestHandler<ValidateAppleReceiptCommandRequest, IResult>
+    AppDbContext db)
+    : IRequestHandler<ValidateAppleReceiptCommandRequest, AppleInAppPurchase>
 {
-    [ValidationAspect(typeof(ValidateAppleReceiptValidator), Priority = 1)]
-    public async Task<IResult> Handle(ValidateAppleReceiptCommandRequest request, CancellationToken cancellationToken)
+    public async Task<AppleInAppPurchase> Handle(ValidateAppleReceiptCommandRequest request, CancellationToken cancellationToken)
     {
-        var account = await accountRepository.GetAsync(x =>
-            x.Username == request.Username && x.AccountStatus == AccountStatus.Active);
-        if (account == null)
-            throw new ApplicationException(Messages.AccountNotFound);
+        if (!await db.Accounts.AnyAsync(x =>
+                x.Username == request.Username && x.AccountStatus == AccountStatus.Active, cancellationToken))
+            throw new NotFoundException(Messages.AccountNotFound);
 
         var result = await applePurchaseValidator.ValidateAsync(request.ReceiptData);
         if (result == null)
-            throw new ApplicationException(Messages.ReceiptValidationFailed);
+            throw new BadRequestException(Messages.ReceiptValidationFailed);
 
-        return new SuccessDataResult<AppleInAppPurchase>(result);
+        return result;
     }
 }

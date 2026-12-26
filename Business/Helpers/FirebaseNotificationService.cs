@@ -25,7 +25,7 @@ public class FirebaseNotificationService : IFirebaseNotificationService
         if (_initialized) return;
 
         var credential = GoogleCredential
-            .FromFile(Path.Combine(env.WebRootPath, "firebase-config.json"));
+            .FromFile(Path.Combine(env.ContentRootPath, "credentials", "firebase-config.json"));
 
         FirebaseApp.Create(new AppOptions
         {

@@ -1,19 +1,13 @@
 using System;
 using System.Globalization;
-using System.IO;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using System.Threading.Tasks;
-using Autofac;
 using Business;
-using Business.DependencyResolvers;
-using Business.Extensions;
 using Business.Hub;
 using Business.Middlewares;
-using Core.CrossCuttingConcerns.Logging.Serilog.Loggers;
-using Core.Utilities.IoC;
 using Core.Utilities.Messages;
 using Core.Utilities.Security.Encyption;
 using Core.Utilities.Security.Jwt;
@@ -21,12 +15,15 @@ using Core.Utilities.TaskScheduler.Hangfire;
 using Core.Utilities.TaskScheduler.Hangfire.Models;
 using Core.Utilities.Transformers;
 using Hangfire;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Business.Jobs;
+using WebAPI.Errors;
+using WebAPI.Security;
 using HangfireBasicAuthenticationFilter;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
@@ -39,52 +36,39 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 using WebAPI.OpenApi;
-using ConfigurationManager = Business.ConfigurationManager;
 
 namespace WebAPI;
 
-/// <summary>
-///
-/// </summary>
-public partial class Startup : BusinessStartup
+/// <summary>The HTTP layer: authentication, errors, limits and the middleware order.</summary>
+public class Startup(IConfiguration configuration, IHostEnvironment hostEnvironment)
+    : BusinessStartup(configuration, hostEnvironment)
 {
-    /// <summary>
-    /// Constructor of <c>Startup</c>
-    /// </summary>
-    /// <param name="configuration"></param>
-    /// <param name="hostEnvironment"></param>
-    public Startup(IConfiguration configuration, IHostEnvironment hostEnvironment)
-        : base(configuration, hostEnvironment)
-    {
-    }
+    /// <summary>SignalR endpoint.</summary>
+    public const string HubPath = "/hub/tulpar-app";
 
-
-    /// <summary>
-    /// This method gets called by the runtime. Use this method to add services to the container.
-    /// </summary>
-    /// <remarks>
-    /// It is common to all configurations and must be called. Aspnet core does not call this method because there are other methods.
-    /// </remarks>
-    /// <param name="services"></param>
+    /// <inheritdoc />
     public override void ConfigureServices(IServiceCollection services)
     {
-        services.Configure<FormOptions>(options =>
-        {
-            options.MultipartBodyLengthLimit = 524288000; // 500MB 
-        });
-
         services.AddControllers(options =>
         {
             options.Conventions.Add(new RouteTokenTransformerConvention(new SlugifyParameterTransformer()));
-        }).AddJsonOptions(options =>
+        }).AddJsonOptions(options => ConfigureJson(options.JsonSerializerOptions));
+        // Used for error bodies and by the API document generator.
+        services.ConfigureHttpJsonOptions(options =>
         {
-            options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
-            options.JsonSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
-            options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
-            options.JsonSerializerOptions.DictionaryKeyPolicy = JsonNamingPolicy.CamelCase;
+            ConfigureJson(options.SerializerOptions);
+            options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
         });
 
-        services.AddHttpContextAccessor();
+        services.Configure<ApiBehaviorOptions>(options =>
+        {
+            options.InvalidModelStateResponseFactory = context => new InvalidModelStateResult(context);
+            options.SuppressMapClientErrors = true; // leave the body empty; UseStatusCodePages fills it
+        });
+
+        services.AddExceptionHandler<ApiExceptionHandler>();
+        services.AddProblemDetails(); // UseExceptionHandler requires a fallback
+        services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("postgres");
 
         // Trust X-Forwarded-For / X-Forwarded-Proto only from explicitly configured
         // reverse proxies (e.g. nginx/ingress). With no proxies configured the
@@ -123,22 +107,27 @@ public partial class Startup : BusinessStartup
         // credentials for an explicit allow-list configured in "Cors:AllowedOrigins".
         // With no allow-list we fall back to any-origin WITHOUT credentials.
         var allowedOrigins = Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+        string[] exposedHeaders = [CorrelationIdMiddleware.Header, "Retry-After"];
         services.AddCors(options =>
         {
             options.AddPolicy("AllowOrigin", builder =>
             {
                 if (allowedOrigins.Length > 0)
-                    builder.WithOrigins(allowedOrigins).AllowAnyMethod().AllowAnyHeader().AllowCredentials();
+                    builder.WithOrigins(allowedOrigins).AllowAnyMethod().AllowAnyHeader().AllowCredentials()
+                        .WithExposedHeaders(exposedHeaders);
                 else
-                    builder.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader();
+                    builder.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader().WithExposedHeaders(exposedHeaders);
             });
         });
 
         var tokenOptions = Configuration.GetSection("TokenOptions").Get<TokenOptions>();
 
+        services.AddScoped<SessionTokenEvents>();
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
             {
+                options.MapInboundClaims = false;
+                options.EventsType = typeof(SessionTokenEvents);
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidateIssuer = true,
@@ -148,28 +137,16 @@ public partial class Startup : BusinessStartup
                     ValidAudience = tokenOptions.Audience,
                     ValidateIssuerSigningKey = true,
                     IssuerSigningKey = SecurityKeyHelper.CreateSecurityKey(tokenOptions.SecurityKey),
-                    ClockSkew = TimeSpan.Zero
+                    ClockSkew = TimeSpan.Zero,
+                    NameClaimType = TokenClaims.Username,
+                    RoleClaimType = TokenClaims.Role
                 };
 
-
-                options.Events = new JwtBearerEvents
-                {
-                    OnMessageReceived = context =>
-                    {
-                        var accessToken = context.Request.Query["access_token"];
-                        var path = context.HttpContext.Request.Path;
-
-                        if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hub/tulpar-app"))
-                            context.Token = accessToken;
-
-                        return Task.CompletedTask;
-                    }
-                };
             });
         services.AddOpenApi(SwaggerMessages.Version, options =>
         {
             options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
-            options.AddOperationTransformer<AuthorizationOperationTransformer>();
+            options.AddOperationTransformer<ResponseOperationTransformer>();
         });
 
         // Rate limiting (built-in). A permissive global limiter protects the whole
@@ -197,11 +174,10 @@ public partial class Startup : BusinessStartup
                         Window = TimeSpan.FromMinutes(1)
                     }));
 
-            options.OnRejected = async (context, token) =>
+            options.OnRejected = (context, _) =>
             {
                 context.HttpContext.Response.Headers.RetryAfter = "60";
-                await context.HttpContext.Response.WriteAsync(
-                    "Too many requests. Please try again later.", token);
+                return ValueTask.CompletedTask; // UseStatusCodePages writes the body
             };
         });
 
@@ -210,44 +186,21 @@ public partial class Startup : BusinessStartup
     }
 
 
-    /// <summary>
-    /// This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
-    /// </summary>
-    /// <param name="app"></param>
-    /// <param name="env"></param>
     public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
     {
-        // VERY IMPORTANT. Since we removed the build from AddDependencyResolvers, let's set the Service provider manually.
-        // By the way, we can construct with DI by taking type to avoid calling static methods in aspects.
-        ServiceTool.ServiceProvider = app.ApplicationServices;
-
-        var configurationManager = app.ApplicationServices.GetService<ConfigurationManager>();
-        switch (configurationManager.Mode)
-        {
-            case ApplicationMode.Development:
-                break;
-            case ApplicationMode.Profiling:
-            case ApplicationMode.Staging:
-                break;
-            case ApplicationMode.Production:
-                break;
-        }
-
-        var httpContextAccessor = ServiceTool.ServiceProvider.GetRequiredService<IHttpContextAccessor>();
-        LoggingServiceLocator.Initialize(httpContextAccessor);
-
         // Resolve the real client IP / scheme from proxy headers BEFORE any
         // middleware that depends on them (rate limiter, security block, logging).
         // Only proxies configured in "ForwardedHeaders:KnownProxies" are trusted,
         // so forwarded headers cannot be spoofed by arbitrary clients.
         app.UseForwardedHeaders();
 
-        // Only expose detailed error pages in Development; the custom exception
-        // middleware returns sanitized responses elsewhere.
-        if (env.IsDevelopment())
-            app.UseDeveloperExceptionPage();
+        // Before everything that rejects requests: probes must work without HTTPS, a browser user agent or a quota.
+        app.UseHealthChecks("/live", new HealthCheckOptions { Predicate = _ => false }); // the process responds
+        app.UseHealthChecks("/ready"); // and reaches its database
 
-        app.ConfigureCustomExceptionMiddleware();
+        app.UseMiddleware<CorrelationIdMiddleware>();
+        app.UseExceptionHandler();
+        app.UseStatusCodePages(context => ApiProblem.WriteAsync(context.HttpContext));
         app.UseMiddleware<SecurityBlockMiddleware>();
 
         app.UseCors("AllowOrigin");
@@ -279,9 +232,6 @@ public partial class Startup : BusinessStartup
         CultureInfo.DefaultThreadCurrentCulture = cultureInfo;
         CultureInfo.DefaultThreadCurrentUICulture = cultureInfo;
 
-        var mediaPath = Path.Combine(Directory.GetCurrentDirectory(), "media");
-        if (!Directory.Exists(mediaPath)) Directory.CreateDirectory(mediaPath);
-
         // Serve static files (incl. user-uploaded /media) with anti-sniffing
         // headers so the browser will not reinterpret/execute uploaded content
         // (defence-in-depth for stored-content XSS).
@@ -310,7 +260,7 @@ public partial class Startup : BusinessStartup
                 ]
             });
 
-            AddRecurringJobs();
+            AddRecurringJobs(app.ApplicationServices);
         }
  
         app.UseEndpoints(endpoints =>
@@ -319,25 +269,24 @@ public partial class Startup : BusinessStartup
             endpoints.MapScalarApiReference();
 
             endpoints.MapControllers();
-            endpoints.MapHub<TulparHub>("/hub/tulpar-app");
+            endpoints.MapHub<TulparHub>(HubPath, options => options.CloseOnAuthenticationExpiration = true);
         });
     }
 
-    /// <summary>
-    ///
-    /// </summary>
-    /// <param name="builder"></param>
-    public void ConfigureContainer(ContainerBuilder builder)
+    private static void ConfigureJson(JsonSerializerOptions options)
     {
-        builder.RegisterModule(new AutofacBusinessModule(new ConfigurationManager(Configuration, HostEnvironment)));
+        options.Converters.Add(new JsonStringEnumConverter());
+        options.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
+        options.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+        options.DictionaryKeyPolicy = JsonNamingPolicy.CamelCase;
     }
 
-    private void AddRecurringJobs()
+    private static void AddRecurringJobs(IServiceProvider services)
     {
-        var recurringJobService = ServiceTool.ServiceProvider.GetRequiredService<IRecurringJobService>();
+        var recurringJobService = services.GetRequiredService<IRecurringJobService>();
 
-        recurringJobService.AddOrUpdate<HangfireCleanupJob>(
-            "cleanup-jobgraph",
+        recurringJobService.AddOrUpdate<SessionCleanupJob>(
+            "cleanup-sessions",
             job => job.ExecuteAsync(),
             "0 3 * * *",
             TimeZoneInfo.Utc

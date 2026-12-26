@@ -1,13 +1,9 @@
-using Core.Utilities.Results;
 using MediatR;
 
 namespace Business.Handlers.Accounts.Commands.VerifyTwoFactor;
 
-public class VerifyTwoFactorCommandRequest : IRequest<IResult>
+/// <summary>Proves the authenticator works and turns two-factor authentication on.</summary>
+public class VerifyTwoFactorCommandRequest : IRequest
 {
-    public string Username { get; set; }
-    public string Password { get; set; }
-    public string? DeviceId { get; set; }
     public string Code { get; set; }
-    public string? SecretKey { get; set; }
 }

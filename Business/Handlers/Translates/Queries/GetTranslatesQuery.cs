@@ -1,33 +1,26 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Business.BusinessAspects;
-using Core.Aspects.Autofac.Caching;
-
-
-using Core.Entities.Concrete;
-using Core.Utilities.Results;
-using DataAccess.Abstract;
+using Core.Entities.Dtos;
+using Core.Security;
+using DataAccess;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 
 namespace Business.Handlers.Translates.Queries;
 
-public class GetTranslatesQuery : IRequest<IDataResult<IEnumerable<Translate>>>
+[RequiresPermission(Permissions.TranslatesManage)]
+public class GetTranslatesQuery : IRequest<List<TranslateDto>>
 {
-    public string? LanguageCode { get; set; } = null;
+    public string LanguageCode { get; set; }
 
-    public class
-        GetTranslatesQueryHandler(ITranslateRepository translateRepository)
-        : IRequestHandler<GetTranslatesQuery,
-            IDataResult<IEnumerable<Translate>>>
+    public class GetTranslatesQueryHandler(AppDbContext db) : IRequestHandler<GetTranslatesQuery, List<TranslateDto>>
     {
-        [AdminOperation(Priority = 1)]
-        [CacheAspect(60)]
-        public async Task<IDataResult<IEnumerable<Translate>>> Handle(GetTranslatesQuery request,
-            CancellationToken cancellationToken)
-        {
-            return new SuccessDataResult<IEnumerable<Translate>>(
-                await translateRepository.GetTranslates(request.LanguageCode));
-        }
+        public Task<List<TranslateDto>> Handle(GetTranslatesQuery request, CancellationToken cancellationToken) =>
+            db.Translates.Where(x => string.IsNullOrEmpty(request.LanguageCode) || x.Language == request.LanguageCode)
+                .OrderBy(x => x.Code)
+                .Select(x => new TranslateDto(x.Id, x.Language, x.Code, x.Value))
+                .ToListAsync(cancellationToken);
     }
 }

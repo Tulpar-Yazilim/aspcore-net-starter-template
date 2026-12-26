@@ -1,40 +1,22 @@
-using System;
-using System.Threading;
-using System.Threading.Tasks;
-using Business.Handlers.Accounts.ValidationRules;
-using Core.Aspects.Autofac.Validation;
-using Core.Constants;
-using Core.Enums;
-using Core.Extensions;
-using Core.Utilities.Results;
-using DataAccess.Abstract;
+using Business.Security;
+using Core.Security;
+using DataAccess;
 using MediatR;
+using System.Threading.Tasks;
+using System.Threading;
 
 namespace Business.Handlers.Accounts.Commands.DeleteProfile;
 
-public class DeleteProfileCommandHandler(
-    IAccountRepository accountRepository)
-    : IRequestHandler<DeleteProfileCommandRequest, IResult>
+public class DeleteProfileCommandHandler(AppDbContext db, CurrentUser user, CredentialService credentials, SessionService sessions)
+    : IRequestHandler<DeleteProfileCommandRequest>
 {
-    [ValidationAspect(typeof(DeleteProfileValidator), Priority = 1)]
-    public async Task<IResult> Handle(DeleteProfileCommandRequest request, CancellationToken cancellationToken)
+    public async Task Handle(DeleteProfileCommandRequest request, CancellationToken cancellationToken)
     {
-        var currentAccountId = UserInfoExtensions.GetAccountId();
-        var account =
-            await accountRepository.GetAsync(x =>
-                x.Id == currentAccountId && x.AccountStatus == AccountStatus.Active) ??
-            await accountRepository.GetAsync(x =>
-                x.Username == request.Username && x.AccountStatus == AccountStatus.Active);
+        var account = await db.Accounts.GetOrThrowAsync(user.Id, cancellationToken);
+        await credentials.ConfirmPasswordAsync(account, request.Password, cancellationToken);
 
-        if (account == null)
-            throw new ApplicationException(Messages.AccountNotFound);
-
-        var isPasswordMatch = BCrypt.Net.BCrypt.Verify(request.Password, account.Password);
-        if (!isPasswordMatch)
-            throw new ApplicationException(Messages.PasswordError);
-
-
-        await accountRepository.DeleteAsync(account.Id);
-        return new SuccessResult();
+        await sessions.RevokeAllAsync(account.Id, cancellationToken);
+        db.Accounts.Remove(account);
+        await db.SaveChangesAsync(cancellationToken);
     }
 }

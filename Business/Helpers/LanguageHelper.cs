@@ -47,8 +47,10 @@ public class LanguageHelper(IHttpContextAccessor httpContextAccessor) : ILanguag
             acceptLanguage = acceptLanguage.Split(',')[0];
         }
 
-        // Trim whitespace
-        acceptLanguage = acceptLanguage.Trim();
+        // Keep the language and drop the region (en-US -> en): translations are stored per language
+        acceptLanguage = acceptLanguage.Split('-')[0].Trim().ToLowerInvariant();
+        if (acceptLanguage.Length != 2 || !acceptLanguage.All(char.IsAsciiLetter))
+            return fallbackLanguage;
 
         // Apply language replacement rules
         if (replacements != null && replacements.ContainsKey(acceptLanguage))

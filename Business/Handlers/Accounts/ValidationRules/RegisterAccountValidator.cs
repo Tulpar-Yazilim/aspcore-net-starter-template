@@ -9,7 +9,7 @@ public class RegisterAccountValidator : AbstractValidator<RegisterCommandRequest
     public RegisterAccountValidator()
     { 
         RuleFor(m => m.Username)
-            .NotEmpty().WithMessage(Messages.UsernameEmpty)
+            .NotEmpty().WithMessage(Messages.UsernameEmpty).MaximumLength(250)
             .Matches("^[A-Za-z0-9_-]+$") 
             .WithMessage(Messages.InvalidUsername); 
         RuleFor(m => m.Password).Password();

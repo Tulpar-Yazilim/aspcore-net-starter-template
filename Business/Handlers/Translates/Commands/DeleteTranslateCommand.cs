@@ -1,32 +1,31 @@
-﻿using System.Threading;
+using System;
+using System.Threading;
 using System.Threading.Tasks;
-using Business.BusinessAspects;
-using Core.Aspects.Autofac.Caching;
-
+using Business.Helpers;
 using Core.Constants;
-
-using Core.Utilities.Results;
-using DataAccess.Abstract;
+using Core.Exceptions;
+using Core.Security;
+using DataAccess;
 using MediatR;
-using MongoDB.Bson;
+using Microsoft.EntityFrameworkCore;
 
 namespace Business.Handlers.Translates.Commands;
 
-public class DeleteTranslateCommand : IRequest<IResult>
+[RequiresPermission(Permissions.TranslatesManage)]
+public class DeleteTranslateCommand : IRequest
 {
-    public string Id { get; set; }
+    public Guid Id { get; set; }
 
-
-    public class DeleteTranslateCommandHandler(ITranslateRepository translateRepository)
-        : IRequestHandler<DeleteTranslateCommand, IResult>
+    public class DeleteTranslateCommandHandler(AppDbContext db, TranslationService translations)
+        : IRequestHandler<DeleteTranslateCommand>
     {
-        [AdminOperation(Priority = 1)]
-        [CacheRemoveAspect]
-        public async Task<IResult> Handle(DeleteTranslateCommand request, CancellationToken cancellationToken)
+        public async Task Handle(DeleteTranslateCommand request, CancellationToken cancellationToken)
         {
-            var translateId = ObjectId.Parse(request.Id);
-            await translateRepository.DeleteAsync(translateId);
-            return new SuccessResult(new ResultMessage { Code = Messages.Deleted, Description = Messages.Deleted });
+            var translate = await db.Translates.FirstOrDefaultAsync(x => x.Id == request.Id, cancellationToken)
+                            ?? throw new NotFoundException(Messages.TranslateNotFound);
+            db.Translates.Remove(translate);
+            await db.SaveChangesAsync(cancellationToken);
+            await translations.InvalidateAsync(cancellationToken, translate.Language);
         }
     }
 }

@@ -1,95 +1,48 @@
-﻿using System.Collections.Generic;
+using System;
+using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Business.Handlers.Translates.Commands;
 using Business.Handlers.Translates.Queries;
-using Core.Entities.Concrete;
-using Core.Utilities.Results;
-using Microsoft.AspNetCore.Authorization;
+using Core.Entities.Dtos;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using MongoDB.Bson;
 
 namespace WebAPI.Controllers;
 
-/// <summary>
-/// If controller methods are not Authorize, [AllowAnonymous] is used.
-/// </summary>
-[Route("api/[controller]")]
-[ApiController]
+/// <summary>Texts for message codes (changes need permission translates.manage)</summary>
 public class TranslatesController : BaseApiController
 {
-    /// <summary>
-    /// Get translates by language
-    /// </summary>
-    /// <param name="language"></param>
-    /// <returns></returns> 
-    [Produces("application/json", "text/plain")]
-    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(IEnumerable<Translate>))]
-    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(List<ResultMessage>))]
+    /// <summary>List the translations of a language</summary>
     [HttpGet("languages/{language}")]
-    public async Task<IActionResult> GetTranslatesByLang([FromRoute] string? language = null)
-    {
-        return GetResponseOnlyResultMessage(await Mediator.Send(new GetTranslatesQuery { LanguageCode = language }));
-    }
+    public Task<List<TranslateDto>> GetTranslatesByLang(string language, CancellationToken cancellationToken) =>
+        Mediator.Send(new GetTranslatesQuery { LanguageCode = language }, cancellationToken);
 
+    /// <summary>Get a translation</summary>
+    [HttpGet("{id:guid}")]
+    public Task<TranslateDto> GetById(Guid id, CancellationToken cancellationToken) =>
+        Mediator.Send(new GetTranslateQuery { Id = id }, cancellationToken);
 
-    /// <summary>
-    /// It brings the details according to its id.
-    /// </summary>
-    /// <remarks>bla bla bla </remarks>
-    /// <return>Translate List</return>
-    /// <response code="200"></response>
-    [Produces("application/json", "text/plain")]
-    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(Translate))]
-    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(List<ResultMessage>))]
-    [HttpGet("{id}")]
-    public async Task<IActionResult> GetById(ObjectId id)
-    {
-        return GetResponseOnlyResultData(await Mediator.Send(new GetTranslateQuery { Id = id }));
-    }
-
-    /// <summary>
-    /// Add Translate.
-    /// </summary>
-    /// <param name="createTranslate"></param>
-    /// <returns></returns>
-    [Consumes("application/json")]
-    [Produces("application/json", "text/plain")]
-    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(string))]
-    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(List<ResultMessage>))]
+    /// <summary>Add a translation. Returns its id.</summary>
     [HttpPost("add")]
-    public async Task<IActionResult> Add([FromBody] CreateTranslateCommand createTranslate)
-    {
-        return GetResponseOnlyResultMessage(await Mediator.Send(createTranslate));
-    }
+    public Task<Guid> Add([FromBody] CreateTranslateCommand request, CancellationToken cancellationToken) =>
+        Mediator.Send(request, cancellationToken);
 
-    /// <summary>
-    /// Update Translate.
-    /// </summary>
-    /// <param name="command"></param>
-    /// <returns></returns>
-    [Consumes("application/json")]
-    [Produces("application/json", "text/plain")]
-    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(string))]
-    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(List<ResultMessage>))]
+    /// <summary>Update a translation</summary>
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     [HttpPost("update")]
-    public async Task<IActionResult> Update([FromBody] UpdateTranslateCommand command)
+    public async Task<IActionResult> Update([FromBody] UpdateTranslateCommand request, CancellationToken cancellationToken)
     {
-        return GetResponseOnlyResultMessage(await Mediator.Send(command));
+        await Mediator.Send(request, cancellationToken);
+        return NoContent();
     }
 
-    /// <summary>
-    /// Delete Translate.
-    /// </summary>
-    /// <param name="id"></param>
-    /// <returns></returns>
-    [Consumes("application/json")]
-    [Produces("application/json", "text/plain")]
-    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(string))]
-    [ProducesResponseType(StatusCodes.Status400BadRequest, Type = typeof(List<ResultMessage>))]
-    [HttpDelete("{id}")]
-    public async Task<IActionResult> Delete([FromRoute] string id)
+    /// <summary>Delete a translation</summary>
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
-        return GetResponseOnlyResultMessage(await Mediator.Send(new DeleteTranslateCommand { Id = id }));
+        await Mediator.Send(new DeleteTranslateCommand { Id = id }, cancellationToken);
+        return NoContent();
     }
 }

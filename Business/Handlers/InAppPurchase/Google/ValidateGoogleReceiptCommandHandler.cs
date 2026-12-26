@@ -2,19 +2,19 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Business.Helpers;
-using Core.Aspects.Autofac.Validation;
 using Core.Constants;
 using Core.Enums;
-using Core.Utilities.Results;
-using DataAccess.Abstract;
 using FluentValidation;
 using Google.Apis.AndroidPublisher.v3.Data;
+using Microsoft.EntityFrameworkCore;
+using DataAccess;
+using Core.Exceptions;
 using MediatR;
 
 
 namespace Business.Handlers.InAppPurchase.Google;
 
-public class ValidateGoogleReceiptCommandRequest : IRequest<IResult>
+public class ValidateGoogleReceiptCommandRequest : IRequest<ProductPurchase>
 {
     public string PackageName { get; set; }
     public string ProductId { get; set; }
@@ -37,17 +37,14 @@ public class ValidateGoogleReceiptValidator : AbstractValidator<ValidateGoogleRe
 
 public class ValidateGoogleReceiptCommandHandler(
     IGooglePlayValidator googlePlayValidator,
-    IAccountRepository accountRepository,
-    IMediator mediator)
-    : IRequestHandler<ValidateGoogleReceiptCommandRequest, IResult>
+    AppDbContext db)
+    : IRequestHandler<ValidateGoogleReceiptCommandRequest, ProductPurchase>
 {
-    [ValidationAspect(typeof(ValidateGoogleReceiptValidator), Priority = 1)]
-    public async Task<IResult> Handle(ValidateGoogleReceiptCommandRequest request, CancellationToken cancellationToken)
+    public async Task<ProductPurchase> Handle(ValidateGoogleReceiptCommandRequest request, CancellationToken cancellationToken)
     {
-        var account = await accountRepository.GetAsync(x =>
-            x.Username == request.Username && x.AccountStatus == AccountStatus.Active);
-        if (account == null)
-            throw new ApplicationException(Messages.AccountNotFound);
+        if (!await db.Accounts.AnyAsync(x =>
+                x.Username == request.Username && x.AccountStatus == AccountStatus.Active, cancellationToken))
+            throw new NotFoundException(Messages.AccountNotFound);
 
         var result = await googlePlayValidator.ValidatePurchaseAsync(
             request.PackageName,
@@ -56,8 +53,8 @@ public class ValidateGoogleReceiptCommandHandler(
         );
 
         if (result == null)
-            throw new ApplicationException(Messages.ReceiptValidationFailed);
+            throw new BadRequestException(Messages.ReceiptValidationFailed);
 
-        return new SuccessDataResult<ProductPurchase>(result);
+        return result;
     }
 }

@@ -1,35 +1,18 @@
-using System;
-using System.Threading;
-using System.Threading.Tasks;
-using Business.Handlers.Accounts.ValidationRules;
-using Core.Aspects.Autofac.Validation;
-using Core.Constants;
-using Core.Enums;
-using Core.Extensions;
-using Core.Utilities.Results;
-using DataAccess.Abstract;
+using Core.Security;
+using DataAccess;
 using MediatR;
+using System.Threading.Tasks;
+using System.Threading;
 
 namespace Business.Handlers.Accounts.Commands.RegisterFirebaseToken;
 
-public class RegisterFirebaseTokenCommandHandler(
-    IAccountRepository accountRepository)
-    : IRequestHandler<RegisterFirebaseTokenCommandRequest, IResult>
+public class RegisterFirebaseTokenCommandHandler(AppDbContext db, CurrentUser user)
+    : IRequestHandler<RegisterFirebaseTokenCommandRequest>
 {
-    [ValidationAspect(typeof(RegisterFirebaseTokenValidator), Priority = 1)]
-    public async Task<IResult> Handle(RegisterFirebaseTokenCommandRequest request, CancellationToken cancellationToken)
+    public async Task Handle(RegisterFirebaseTokenCommandRequest request, CancellationToken cancellationToken)
     {
-        var currentAccountId = UserInfoExtensions.GetAccountId();
-        var account =
-            await accountRepository.GetAsync(x => x.Id == currentAccountId && x.AccountStatus == AccountStatus.Active);
-        if (account == null)
-            throw new ApplicationException(Messages.AccountNotFound);
-
-        if (account.FirebaseToken == request.FirebaseToken) return new SuccessResult();
-
+        var account = await db.Accounts.GetOrThrowAsync(user.Id, cancellationToken);
         account.FirebaseToken = request.FirebaseToken;
-        await accountRepository.UpdateAsync(account);
-
-        return new SuccessResult();
+        await db.SaveChangesAsync(cancellationToken);
     }
 }

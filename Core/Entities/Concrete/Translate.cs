@@ -1,8 +1,8 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace Core.Entities.Concrete;
 
-public class Translate : DocumentDbEntity
+public class Translate : BaseEntity
 {
     [StringLength(2)] public string Language { get; set; }
     [StringLength(50)] public string Code { get; set; }

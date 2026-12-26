@@ -7,6 +7,7 @@ using Core.Utilities.Messages;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
+using WebAPI.Errors;
 
 namespace WebAPI.OpenApi;
 
@@ -59,31 +60,31 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
 }
 
 /// <summary>
-/// Adds 401/403 responses to secured operations and clears the global bearer
-/// requirement from operations marked with [AllowAnonymous].
+/// Documents what every operation has in common: the error body, and no token for [AllowAnonymous].
 /// </summary>
-internal sealed class AuthorizationOperationTransformer : IOpenApiOperationTransformer
+internal sealed class ResponseOperationTransformer : IOpenApiOperationTransformer
 {
-    public Task TransformAsync(OpenApiOperation operation, OpenApiOperationTransformerContext context,
+    public async Task TransformAsync(OpenApiOperation operation, OpenApiOperationTransformerContext context,
         CancellationToken cancellationToken)
     {
-        var metadata = context.Description.ActionDescriptor.EndpointMetadata;
-        var allowAnonymous = metadata.OfType<IAllowAnonymous>().Any();
-
-        if (allowAnonymous)
-        {
-            // Override the document-level requirement: this endpoint needs no auth.
-            operation.Security = new List<OpenApiSecurityRequirement>();
-            return Task.CompletedTask;
-        }
-
-        var requiresAuthorization = metadata.OfType<IAuthorizeData>().Any();
-        if (!requiresAuthorization) return Task.CompletedTask;
+        if (context.Description.ActionDescriptor.EndpointMetadata.OfType<IAllowAnonymous>().Any())
+            operation.Security = []; // overrides the document-level requirement
 
         operation.Responses ??= new OpenApiResponses();
-        operation.Responses["401"] = new OpenApiResponse { Description = "Unauthorized" };
-        operation.Responses["403"] = new OpenApiResponse { Description = "Forbidden" };
+        if (operation.Responses.TryGetValue("204", out var noContent)) noContent.Content?.Clear();
 
-        return Task.CompletedTask;
+        var schema = await context.GetOrCreateSchemaAsync(typeof(ApiProblem), null, cancellationToken);
+        context.Document!.AddComponent(nameof(ApiProblem), schema);
+        operation.Responses["default"] = new OpenApiResponse
+        {
+            Description = "Error",
+            Content = new Dictionary<string, IOpenApiMediaType>
+            {
+                ["application/problem+json"] = new OpenApiMediaType
+                {
+                    Schema = new OpenApiSchemaReference(nameof(ApiProblem), context.Document)
+                }
+            }
+        };
     }
 }

@@ -3,35 +3,34 @@ using System.Threading.Tasks;
 using Business.Helpers;
 using Core.Enums;
 using Core.Extensions;
-using Core.Utilities.Results;
-using DataAccess.Abstract;
+using Microsoft.EntityFrameworkCore;
+using DataAccess;
+using System.Linq;
 using MediatR;
 
 namespace Business.Handlers.Hub.Connect;
 
-public class ConnectCommandRequest : IRequest<IResult>
+public class ConnectCommandRequest : IRequest
 {
+    public string Username { get; set; }
 }
 
 public class ConnectCommandHandler(
-    IAccountRepository accountRepository,
+    AppDbContext db,
     ISignalRClientHelper signalRClientHelper)
-    : IRequestHandler<ConnectCommandRequest, IResult>
+    : IRequestHandler<ConnectCommandRequest>
 {
-    public async Task<IResult> Handle(ConnectCommandRequest request, CancellationToken cancellationToken)
+    public async Task Handle(ConnectCommandRequest request, CancellationToken cancellationToken)
     {
-        var username = UserInfoExtensions.GetUsername();
+        var username = request.Username;
 
-        var accounts = await accountRepository.GetListAsync(x =>
-            x.Username != username &&
-            x.AccountStatus == AccountStatus.Active
-        );
+        var usernames = await db.Accounts
+            .Where(x => x.Username != username && x.AccountStatus == AccountStatus.Active)
+            .Select(x => x.Username).ToListAsync(cancellationToken);
 
-        foreach (var account in accounts)
+        foreach (var other in usernames)
         {
-            await signalRClientHelper.SendToUserAsync(account.Username, "user_online", new { username });
+            await signalRClientHelper.SendToUserAsync(other, "user_online", new { username });
         }
-
-        return new SuccessResult();
     }
 }

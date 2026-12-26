@@ -4,7 +4,7 @@
   "classifications": [ "Web", "Web API", "API", "CQRS", "Clean Architecture", "MediatR" ],
   "identity": "TulparYazilim.AspCore.Starter",
   "name": "Tulpar ASP.NET Core Starter (layered CQRS Web API)",
-  "description": "Layered ASP.NET Core Web API starter: Core/DataAccess/Business/WebAPI with MediatR CQRS, Autofac aspect interception, MongoDB, JWT auth, Hangfire, SignalR, OpenAPI/Scalar and rate limiting.",
+  "description": "Layered ASP.NET Core Web API starter: Core/DataAccess/Business/WebAPI with MediatR CQRS, PostgreSQL (EF Core), problem+json errors, revocable JWT sessions with 2FA, permissions, audit log, integration tests, Hangfire, SignalR, OpenAPI/Scalar and rate limiting.",
   "shortName": [ "tulpar-aspcore", "TulparAspCoreStarter" ],
   "tags": {
     "language": "C#",
@@ -20,7 +20,8 @@
     "89878096-2E8F-483D-B2F6-37CB93725AE8",
     "0EA4950C-A4D4-4CDC-B5E7-DD6ECE539034",
     "F26A5D51-5DED-47E2-9A35-C567AA3B80B7",
-    "90CE52F0-10D6-4EE4-A826-CC82EE33C591"
+    "90CE52F0-10D6-4EE4-A826-CC82EE33C591",
+    "83565DEC-9C0A-4366-AD27-8863ADDC2AFD"
   ],
   "primaryOutputs": [
     { "path": "WebAPI/WebAPI.csproj" }
@@ -73,7 +74,8 @@
             "**/.vscode/**",
             "**/.idea/**",
             "**/.git/**",
-            "**/.github/**",
+            ".github/workflows/build.yml",
+            "TestResults/**",
             "**/.claude/**",
             "**/*.user",
             "**/*.suo",
@@ -84,7 +86,6 @@
             "**/*.nupkg",
             "publish.sh",
             "publish.bat",
-            "CLAUDE.md",
             "WebAPI/logs/**",
             "WebAPI/media/**",
             "WebAPI/wwwroot/media/**"

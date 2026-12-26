@@ -1,0 +1,17 @@
+**/bin
+**/obj
+**/.DS_Store
+.git
+.github
+.idea
+.vs
+.vscode
+.claude
+Tests
+TestResults
+nupkg
+openapi
+publish
+template-pack
+WebAPI/wwwroot/media
+WebAPI/appsettings.Development.json

@@ -23,7 +23,7 @@
   "profiles": {
     "Dev_Development": {
       "commandName": "Project",
-      "dotnetRunMessages": "true",
+      "dotnetRunMessages": true,
       "launchBrowser": true,
       "launchUrl": "scalar",
       "environmentVariables": {
@@ -33,7 +33,7 @@
     },
     "Dev_Staging": {
       "commandName": "Project",
-      "dotnetRunMessages": "true",
+      "dotnetRunMessages": true,
       "launchBrowser": true,
       "launchUrl": "scalar",
       "environmentVariables": {

@@ -1,10 +1,9 @@
 using Business.Helpers;
-using Core.Utilities.Results;
 using MediatR;
 
 namespace Business.Handlers.Notification.Commands.GetNotification;
 
-public class GetNotificationCommandRequest : IRequest<IDataResult<TicketDeliveryStatus>>
+public class GetNotificationCommandRequest : IRequest<TicketDeliveryStatus>
 {
     public string TicketId { get; set; }
 }
