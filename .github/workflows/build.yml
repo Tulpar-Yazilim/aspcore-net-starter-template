@@ -14,14 +14,13 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # nuget.org trusts this repository, workflow file and environment (Trusted Publishing), so there is no key to renew.
-    environment: production
     permissions:
-      contents: write # create the release
-      id-token: write # sign in to nuget.org
+      contents: read
     
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -46,15 +45,36 @@ jobs:
           name: nuget-package
           path: nupkg/*.nupkg
       
+  # Separate, so that no build script, package or test runs with the right to publish.
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.publish == 'true'
+    runs-on: ubuntu-latest
+    # nuget.org trusts this repository, workflow file and environment (Trusted Publishing), so there is no key to renew.
+    environment: production
+    permissions:
+      contents: write # create the release
+      id-token: write # sign in to nuget.org
+    
+    steps:
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      
+      - name: Download artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: nuget-package
+          path: nupkg
+      
       - name: Sign in to NuGet
-        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.publish == 'true'
         id: nuget
         uses: NuGet/login@v1
         with:
           user: omerakyol
       
       - name: Publish to NuGet
-        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.publish == 'true'
         run: |
           dotnet nuget push nupkg/*.nupkg \
             -k "$NUGET_API_KEY" \
