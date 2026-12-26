@@ -9,7 +9,7 @@ namespace Business.Helpers;
 /// </summary>
 public interface ILanguageHelper
 {
-    string GetAcceptLanguage(string fallbackLanguage = "en", Dictionary<string, string>? replacements = null);
+    string GetAcceptLanguage(string fallbackLanguage = "en", Dictionary<string, string> replacements = null);
     string GetAcceptLanguageWithDefaultRules();
 }
 
@@ -23,7 +23,7 @@ public class LanguageHelper(IHttpContextAccessor httpContextAccessor) : ILanguag
     /// <returns>Parsed language code</returns>
     public string GetAcceptLanguage(
         string fallbackLanguage = "en",
-        Dictionary<string, string>? replacements = null)
+        Dictionary<string, string> replacements = null)
     {
         var httpContext = httpContextAccessor.HttpContext;
 

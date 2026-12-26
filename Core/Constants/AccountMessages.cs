@@ -4,6 +4,11 @@ public static partial class Messages
 {
     public static string InvalidUsername => "InvalidUsername";
     public static string UsernameEmpty => "UsernameEmpty";
+    public static string EmailEmpty => "EmailEmpty";
+    public static string EmailInvalid => "EmailInvalid";
+    public static string EmailAlreadyUsed => "EmailAlreadyUsed";
+    public static string LinkInvalid => "LinkInvalid";
+    public static string MailNotConfigured => "MailNotConfigured";
     public static string AccountEmpty => "AccountEmpty";
     public static string AccountNotFound => "AccountNotFound";
     public static string AccountAlreadyHave => "AccountAlreadyHave"; 

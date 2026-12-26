@@ -164,7 +164,7 @@ public class AuthenticationTests(ApiFixture api)
         await client.PostAsJsonAsync("/api/account/verify-two-factor", new { code = "000000" })
             .ShouldFailAsync(HttpStatusCode.BadRequest, "OtpCodeInvalid");
         await client.PostAsJsonAsync("/api/account/verify-two-factor", new { code = totp.ComputeTotp() })
-            .ShouldSucceedAsync();
+            .ShouldSucceedAsync(HttpStatusCode.OK);
 
         await client.PostAsJsonAsync("/api/account/setup-two-factor", password)
             .ShouldFailAsync(HttpStatusCode.Conflict, "TwoFactorAlreadyEnabled");

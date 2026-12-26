@@ -1,13 +1,18 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using Core.Entities.Concrete;
 using Core.Enums;
+using Core.Utilities.Mail;
 using DataAccess;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -30,6 +35,9 @@ public sealed class ApiFixture : WebApplicationFactory<WebAPI.Startup>, IAsyncLi
     private const string IpHeader = "X-Test-Ip";
     private static int _nextIp;
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18-alpine").Build();
+
+    /// <summary>Every mail the API sent.</summary>
+    public Mailbox Mails { get; } = new();
 
     public async ValueTask InitializeAsync()
     {
@@ -60,7 +68,12 @@ public sealed class ApiFixture : WebApplicationFactory<WebAPI.Startup>, IAsyncLi
         {
             ["ConnectionStrings:Postgres"] = _postgres.GetConnectionString()
         }));
-        builder.ConfigureServices(services => services.AddSingleton<IStartupFilter, ClientIpFilter>());
+        builder.ConfigureServices(services =>
+        {
+            services.AddSingleton<IStartupFilter, ClientIpFilter>();
+            services.AddControllers().AddApplicationPart(typeof(FailureController).Assembly);
+            services.AddSingleton<IMailService>(Mails); // registered last, so it replaces the real one
+        });
     }
 
     /// <summary>A client with its own IP address, so tests do not share a rate-limit bucket.</summary>
@@ -68,7 +81,7 @@ public sealed class ApiFixture : WebApplicationFactory<WebAPI.Startup>, IAsyncLi
     {
         var client = CreateClient();
         client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0"); // SecurityBlockMiddleware rejects tools
-        var n = System.Threading.Interlocked.Increment(ref _nextIp);
+        var n = Interlocked.Increment(ref _nextIp);
         client.DefaultRequestHeaders.Add(IpHeader, $"10.0.{n / 256}.{n % 256}");
         return client;
     }
@@ -105,6 +118,28 @@ public sealed class ApiFixture : WebApplicationFactory<WebAPI.Startup>, IAsyncLi
         response.EnsureSuccessStatusCode();
         var tokens = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken");
         return (tokens.GetProperty("token").GetString(), tokens.GetProperty("refreshToken").GetString());
+    }
+
+    public sealed class Mailbox : IMailService
+    {
+        private readonly ConcurrentQueue<EmailMessage> _mails = [];
+
+        public Task SendAsync(EmailMessage emailMessage, CancellationToken cancellationToken = default)
+        {
+            _mails.Enqueue(emailMessage);
+            return Task.CompletedTask;
+        }
+
+        public EmailMessage[] To(string address) => _mails.Where(x => x.ToAddresses[0].Address == address).ToArray();
+
+        /// <summary>Waits for the given number of mails to an address and returns the token in the last one's link.</summary>
+        public async Task<string> TokenAsync(string address, int count = 1)
+        {
+            for (var i = 0; i < 100 && To(address).Length < count; i++) await Task.Delay(50);
+            var mails = To(address);
+            Assert.Equal(count, mails.Length);
+            return Regex.Match(mails[^1].Content, "token=([^\"&]+)\"").Groups[1].Value;
+        }
     }
 
     private sealed class ClientIpFilter : IStartupFilter

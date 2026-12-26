@@ -24,8 +24,10 @@ public class FirebaseNotificationService : IFirebaseNotificationService
     {
         if (_initialized) return;
 
-        var credential = GoogleCredential
-            .FromFile(Path.Combine(env.ContentRootPath, "credentials", "firebase-config.json"));
+        var credential = CredentialFactory
+            .FromFile<ServiceAccountCredential>(
+                Path.Combine(env.ContentRootPath, "credentials", "firebase-config.json"))
+            .ToGoogleCredential();
 
         FirebaseApp.Create(new AppOptions
         {
@@ -64,7 +66,9 @@ public class FirebaseNotificationService : IFirebaseNotificationService
     {
         return new Message
         {
+#pragma warning disable CS0618 // Its successor, Fid, needs apps that register an installation id; ours send FCM tokens.
             Token = token,
+#pragma warning restore CS0618
 
             Notification = !r.DataOnly ? new Notification
             {
@@ -116,7 +120,9 @@ public class FirebaseNotificationService : IFirebaseNotificationService
     {
         return new Message
         {
+#pragma warning disable CS0618 // Its successor, Fid, needs apps that register an installation id; ours send FCM tokens.
             Token = token,
+#pragma warning restore CS0618
             Apns = new ApnsConfig
             {
                 Headers = new Dictionary<string, string>
@@ -142,14 +148,14 @@ public class FirebasePushRequest
     public List<string> Tokens { get; set; } = [];
     public string Title { get; set; }
     public string Body { get; set; }
-    public object? Data { get; set; }
+    public object Data { get; set; }
     public string Priority { get; set; } = "high";
     public int? Badge { get; set; } = 1;
-    public string? Sound { get; set; } = "default";
-    public string? CategoryId { get; set; }
-    public string? ChannelId { get; set; } = "default";
-    public string? InterruptionLevel { get; set; } // passive | active | time-sensitive
-    public string? CollapseId { get; set; } 
+    public string Sound { get; set; } = "default";
+    public string CategoryId { get; set; }
+    public string ChannelId { get; set; } = "default";
+    public string InterruptionLevel { get; set; } // passive | active | time-sensitive
+    public string CollapseId { get; set; } 
     public bool DataOnly { get; set; }
     public bool ContentAvailable  { get; set; }
 }

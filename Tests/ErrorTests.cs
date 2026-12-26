@@ -4,6 +4,8 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Threading.Tasks;
 using Core.Enums;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Xunit;
 
 namespace Tests;
@@ -67,13 +69,10 @@ public class ErrorTests(ApiFixture api)
     [Fact]
     public async Task Unexpected_errors_are_generic()
     {
-        // No Google credentials in the repository, so the handler cannot be created.
-        var (client, _) = await api.LoginAsync();
-        var body = await client.PostAsJsonAsync("/api/in-app-purchase/validate-google-receipt",
-                new { packageName = "p", productId = "p", purchaseToken = "t", deviceId = "d" })
+        var body = await api.NewClient().GetAsync("/api/failure")
             .ShouldFailAsync(HttpStatusCode.InternalServerError, "InternalServerError");
 
-        Assert.DoesNotContain("credential", body.ToString());
+        Assert.DoesNotContain(FailureController.Secret, body.ToString());
     }
 
     [Theory]
@@ -124,4 +123,16 @@ public class ErrorTests(ApiFixture api)
     [InlineData("/credentials/firebase-config.json")]
     public Task Service_account_keys_are_not_downloadable(string path) =>
         api.NewClient().GetAsync(path).ShouldFailAsync(HttpStatusCode.NotFound, "NotFound");
+}
+
+/// <summary>Added to the API by ApiFixture.</summary>
+[ApiController]
+[AllowAnonymous]
+[Route("api/failure")]
+public class FailureController : ControllerBase
+{
+    public const string Secret = "connection string";
+
+    [HttpGet]
+    public void Fail() => throw new System.InvalidOperationException(Secret);
 }

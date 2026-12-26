@@ -67,6 +67,7 @@ public class Startup(IConfiguration configuration, IHostEnvironment hostEnvironm
 
         services.AddExceptionHandler<ApiExceptionHandler>();
         services.AddProblemDetails(); // UseExceptionHandler requires a fallback
+        services.AddTelemetry(Configuration);
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("postgres");
 
         // Trust X-Forwarded-For / X-Forwarded-Proto only from explicitly configured

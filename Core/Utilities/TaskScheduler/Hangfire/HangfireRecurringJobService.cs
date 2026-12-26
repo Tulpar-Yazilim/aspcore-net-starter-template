@@ -1,7 +1,6 @@
-﻿using System;
+using System;
 using System.Linq.Expressions;
 using Hangfire;
-using Hangfire.Common;
 
 namespace Core.Utilities.TaskScheduler.Hangfire;
 
@@ -31,13 +30,10 @@ public class HangfireRecurringJobService(IRecurringJobManager recurringJobManage
 
         recurringJobManager.AddOrUpdate(
             jobId,
-            Job.FromExpression(job),
+            queue,
+            job,
             cronExpression,
-            new RecurringJobOptions
-            {
-                TimeZone = timeZone,
-                QueueName = queue
-            });
+            new RecurringJobOptions { TimeZone = timeZone });
     }
 
     public void RemoveIfExists(string jobId)
@@ -67,12 +63,9 @@ public class HangfireRecurringJobService(IRecurringJobManager recurringJobManage
 
         recurringJobManager.AddOrUpdate(
             jobId,
-            Job.FromExpression(job),
+            queue,
+            job,
             cronExpression,
-            new RecurringJobOptions
-            {
-                TimeZone = timeZone,
-                QueueName = queue
-            });
+            new RecurringJobOptions { TimeZone = timeZone });
     }
 }

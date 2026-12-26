@@ -24,11 +24,7 @@ public partial class TranslationService(
         IReadOnlyDictionary<string, string> texts;
         try
         {
-            var language = languageHelper.GetAcceptLanguageWithDefaultRules();
-            texts = await cache.GetOrCreateAsync(Key(language), async token => await db.Translates
-                    .Where(x => x.Language == language)
-                    .ToDictionaryAsync(x => x.Code, x => x.Value, token),
-                cancellationToken: cancellationToken);
+            texts = await LoadAsync(languageHelper.GetAcceptLanguageWithDefaultRules(), cancellationToken);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -39,6 +35,17 @@ public partial class TranslationService(
 
         return code => texts.TryGetValue(code, out var text) ? text : Humanize(code);
     }
+
+    /// <summary>One text in a given language, e.g. for a mail; the fallback when the table has none.</summary>
+    public async Task<string> GetTextAsync(string code, string language, string fallback,
+        CancellationToken cancellationToken) =>
+        (await LoadAsync(language, cancellationToken)).GetValueOrDefault(code, fallback);
+
+    private async Task<Dictionary<string, string>> LoadAsync(string language, CancellationToken cancellationToken) =>
+        await cache.GetOrCreateAsync(Key(language), async token => await db.Translates
+                .Where(x => x.Language == language)
+                .ToDictionaryAsync(x => x.Code, x => x.Value, token),
+            cancellationToken: cancellationToken);
 
     /// <summary>Call after changing a translation in <paramref name="languages"/>.</summary>
     public async Task InvalidateAsync(CancellationToken cancellationToken, params string[] languages) =>

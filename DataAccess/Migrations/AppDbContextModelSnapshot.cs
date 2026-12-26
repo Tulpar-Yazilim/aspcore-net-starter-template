@@ -17,7 +17,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226221020_Initial";
+    public override string LastMigrationId => "20261226232420_AccountRecovery";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -52,7 +52,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("Email")
-                    .HasColumnType("text");
+                    .HasMaxLength(250)
+                    .HasColumnType("citext");
 
                 b.Property<bool>("EnablePushNotifications")
                     .HasColumnType("boolean");
@@ -85,6 +86,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("PhotoUrl")
                     .HasColumnType("text");
+
+                b.PrimitiveCollection<List<string>>("RecoveryCodes")
+                    .IsRequired()
+                    .HasColumnType("text[]");
 
                 b.Property<string>("Status")
                     .IsRequired()
@@ -151,6 +156,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("CreatedAt");
+
+                b.HasIndex("Email")
+                    .IsUnique()
+                    .HasFilter("\"Status\" <> 'Deleted'");
 
                 b.HasIndex("Username")
                     .IsUnique();
