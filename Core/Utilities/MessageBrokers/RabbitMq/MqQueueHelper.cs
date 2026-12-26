@@ -1,43 +1,46 @@
-﻿using System.Text;
+using System;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
-using Newtonsoft.Json;
 using RabbitMQ.Client;
 
 namespace Core.Utilities.MessageBrokers.RabbitMq;
 
-public class MqQueueHelper : IMessageBrokerHelper
+/// <summary>Register as a singleton: it keeps one connection open.</summary>
+public sealed class MqQueueHelper(IConfiguration configuration) : IMessageBrokerHelper, IAsyncDisposable
 {
-    private readonly MessageBrokerOptions _brokerOptions;
+    private readonly MessageBrokerOptions _options = MessageBrokerOptions.From(configuration);
+    private readonly SemaphoreSlim _connecting = new(1);
+    private IConnection _connection;
 
-    public MqQueueHelper(IConfiguration configuration)
+    public async Task QueueMessageAsync(string messageText, CancellationToken cancellationToken = default)
     {
-        Configuration = configuration;
-        _brokerOptions = Configuration.GetSection("MessageBrokerOptions").Get<MessageBrokerOptions>();
+        var connection = await GetConnectionAsync(cancellationToken);
+        await using var channel = await connection.CreateChannelAsync(
+            new CreateChannelOptions(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true),
+            cancellationToken);
+        await _options.DeclareQueueAsync(channel, cancellationToken);
+        await channel.BasicPublishAsync(string.Empty, _options.QueueName, mandatory: true,
+            new BasicProperties { Persistent = true }, Encoding.UTF8.GetBytes(messageText), cancellationToken);
     }
 
-    public IConfiguration Configuration { get; }
-
-    public void QueueMessage(string messageText)
+    public async ValueTask DisposeAsync()
     {
-        var factory = new ConnectionFactory();
+        if (_connection != null) await _connection.DisposeAsync();
+        _connecting.Dispose();
+    }
 
-        factory.UserName = _brokerOptions.UserName;
-        factory.Password = _brokerOptions.Password;
-        factory.HostName = _brokerOptions.HostName;
-
-        using var connection = factory.CreateConnectionAsync().GetAwaiter().GetResult();
-        using var channel = connection.CreateChannelAsync().GetAwaiter().GetResult();
-
-        channel.QueueDeclareAsync(
-            "DArchQueue",
-            false,
-            false,
-            false,
-            null).GetAwaiter().GetResult();
-
-        var message = JsonConvert.SerializeObject(messageText);
-        var messageBodyBytes = Encoding.UTF8.GetBytes(message);
-
-        channel.BasicPublishAsync(string.Empty, "DArchQueue", false, messageBodyBytes).GetAwaiter().GetResult();
+    private async Task<IConnection> GetConnectionAsync(CancellationToken cancellationToken)
+    {
+        await _connecting.WaitAsync(cancellationToken);
+        try
+        {
+            return _connection ??= await _options.ConnectAsync(cancellationToken);
+        }
+        finally
+        {
+            _connecting.Release();
+        }
     }
 }

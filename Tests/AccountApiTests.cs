@@ -3,8 +3,8 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Threading.Tasks;
-using Business.Handlers.Accounts.Queries.GetAccounts;
 using Core.Enums;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -121,15 +121,46 @@ public class AccountApiTests(ApiFixture api)
     }
 
     [Fact]
-    public Task Account_search_filters_ignoring_case() => api.WithDbAsync(async db =>
+    public async Task Admin_creates_finds_and_deactivates_an_account()
     {
-        var (_, account) = await api.LoginAsync(); // no endpoint uses this query yet, so call the handler
-        var page = await new GetAccountsQuery.GetAccountsQueryHandler(db).Handle(new GetAccountsQuery
-        {
-            Query = account.Username.ToUpperInvariant(), AccountType = AccountType.User, Status = AccountStatus.Active,
-            StartDate = System.DateTime.UtcNow.AddDays(-1), EndDate = System.DateTime.UtcNow
-        }, default);
+        var (admin, _) = await api.LoginAsync(AccountType.Admin);
+        var name = $"Managed-{System.Guid.NewGuid():N}";
+        var account = new { username = name, password = ApiFixture.Password, confirmPassword = ApiFixture.Password };
 
-        Assert.Equal(account.Id, Assert.Single(page.Items).AccountId);
-    });
+        var created = await (await admin.PostAsJsonAsync("/api/account/create-account", account))
+            .EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>();
+        var accountId = created.GetProperty("accountId").GetGuid();
+        await admin.PostAsJsonAsync("/api/account/create-account", account)
+            .ShouldFailAsync(HttpStatusCode.Conflict, "AccountAlreadyHave");
+
+        var today = System.DateTime.UtcNow.ToString("yyyy-MM-dd");
+        var found = await admin.GetFromJsonAsync<JsonElement>("/api/account/get-accounts" +
+            $"?query={name.ToUpperInvariant()}&accountType=User&status=Active&startDate={today}&endDate={today}");
+        Assert.Equal(accountId, Assert.Single(found.GetProperty("items").EnumerateArray()).GetProperty("accountId").GetGuid());
+
+        await ApiFixture.SignInAsync(api.NewClient(), name).ShouldSucceedAsync(HttpStatusCode.OK);
+        await admin.PostAsJsonAsync("/api/account/change-account-status", new { accountId, status = "Inactive" })
+            .ShouldSucceedAsync();
+        await ApiFixture.SignInAsync(api.NewClient(), name)
+            .ShouldFailAsync(HttpStatusCode.Unauthorized, "InvalidCredentials");
+
+        var detail = await admin.GetFromJsonAsync<JsonElement>($"/api/account/get-account?accountId={accountId}");
+        Assert.Equal("Inactive", detail.GetProperty("accountStatus").GetString());
+        Assert.Empty(detail.GetProperty("permissions").EnumerateArray());
+        Assert.False(detail.TryGetProperty("password", out _));
+    }
+
+    [Fact]
+    public async Task Account_management_is_for_admins()
+    {
+        var (user, account) = await api.LoginAsync();
+
+        await user.GetAsync("/api/account/get-accounts").ShouldFailAsync(HttpStatusCode.Forbidden, "Forbidden");
+        await user.GetAsync($"/api/account/get-account?accountId={account.Id}")
+            .ShouldFailAsync(HttpStatusCode.Forbidden, "Forbidden");
+        await user.PostAsJsonAsync("/api/account/create-account", new { accountType = "Admin" })
+            .ShouldFailAsync(HttpStatusCode.Forbidden, "Forbidden");
+        await user.PostAsJsonAsync("/api/account/change-account-status", new { accountId = account.Id, status = "Active" })
+            .ShouldFailAsync(HttpStatusCode.Forbidden, "Forbidden");
+    }
 }

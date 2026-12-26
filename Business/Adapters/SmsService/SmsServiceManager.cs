@@ -1,19 +1,22 @@
-﻿using System.Threading;
+using System.Threading;
 using System.Threading.Tasks;
+using Core.Exceptions;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Business.Adapters.SmsService;
 
-public class SmsServiceManager : ISmsService
+/// <summary>
+/// Placeholder until a provider is chosen: writes the message to the log in Development and fails everywhere else,
+/// so nobody waits for a code that was never sent. Put the provider's call here.
+/// </summary>
+public class SmsServiceManager(IHostEnvironment environment, ILogger<SmsServiceManager> logger) : ISmsService
 {
-    public async Task<bool> Send(string password, string text, string cellPhone)
+    public Task SendAsync(string phone, string text, CancellationToken cancellationToken = default)
     {
-        Thread.Sleep(1000);
-        return await Task.FromResult(true);
-    }
+        if (!environment.IsDevelopment()) throw new ServiceUnavailableException("SmsNotConfigured");
 
-    public async Task<bool> SendAssist(string text, string cellPhone)
-    {
-        Thread.Sleep(1000);
-        return await Task.FromResult(true);
+        logger.LogInformation("SMS to {Phone}: {Text}", phone, text);
+        return Task.CompletedTask;
     }
 }

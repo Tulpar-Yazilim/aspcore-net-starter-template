@@ -39,7 +39,8 @@ Done means: `dotnet build` without new warnings and `dotnet test` green.
 3. Say who may send it: `[AdminOnly]` or `[RequiresPermission(Permissions.X)]` on the **request** class. If any signed-in
    user may, add it to the list in `ConventionTests`; a test fails until you do one of these.
 4. An `AbstractValidator<TRequest>` in `<Feature>/ValidationRules`. It runs by itself.
-5. A controller action that only sends the request. It needs a token unless it has `[AllowAnonymous]`.
+5. A controller action that only sends the request. It needs a token unless it has `[AllowAnonymous]`. Do not give a
+   `[FromQuery]` parameter the name of one of its properties: ASP.NET then ignores the whole query string.
 6. A test over HTTP for the normal case and for each way it can be refused.
 
 `Business/Handlers/Translates` and `WebAPI/Controllers/TranslatesController.cs` are a complete, small example.
@@ -70,6 +71,14 @@ lists with `ToPagedAsync`.
 database on every request, so do not put them in the token. New permissions are constants in `Core/Security/Permissions`.
 Whatever takes access away from an account must call `SessionService.RevokeAllAsync` before saving.
 
+**Integrations.** Mail, SMS and queue calls return once the other side has accepted the message and throw otherwise.
+SMS has no provider yet: `SmsServiceManager` logs in Development and fails elsewhere. To read the queue, derive from
+`MqConsumer` and register it with `AddHostedService`. A validated store purchase is not yet a new one: save its
+transaction id under a unique index before granting anything.
+
+**SignalR.** Reach users with `ISignalRClientHelper`; a user can have several devices. `SessionMaintenanceService`
+closes connections within 30 seconds after their session ends and deletes expired sessions.
+
 **Cache.** Use `HybridCache` inside a handler, after authorization, and put everything the result depends on in the key.
 
 **Configuration.** `appsettings.json` holds no secrets. `appsettings.Development.json` works with `docker-compose.yml`
@@ -86,4 +95,5 @@ curl and similar user agents, so probe the API with `curl -A Mozilla/5.0`. `/liv
 The image listens on 8080 as a non-root user. For each release, first run `dotnet WebAPI.dll migrate`, then start the
 new version. Behind a proxy, list its address in `ForwardedHeaders__KnownProxies__0`; otherwise all clients share the
 proxy's rate limit. Several instances need `ConnectionStrings__Redis`, shared storage for `wwwroot/media`, and a SignalR
-backplane. Google and Firebase service account files go in `WebAPI/credentials`, never in `wwwroot`.
+backplane. Google and Firebase service account files go in `WebAPI/credentials`, named like the `.example` files there, never in
+`wwwroot`. Git, the image and the template package leave them out: mount them at `/app/credentials`.

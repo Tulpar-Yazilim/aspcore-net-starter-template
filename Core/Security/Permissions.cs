@@ -13,6 +13,9 @@ public static class Permissions
     public const string TranslatesManage = "translates.manage";
     public const string AuditLogsRead = "audit-logs.read";
 
+    /// <summary>Send to any device token. Handlers and jobs that notify by themselves use the services directly.</summary>
+    public const string NotificationsManage = "notifications.manage";
+
     public static readonly IReadOnlySet<string> All = typeof(Permissions)
         .GetFields(BindingFlags.Public | BindingFlags.Static)
         .Where(f => f.IsLiteral)

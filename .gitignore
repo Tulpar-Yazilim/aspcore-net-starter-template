@@ -485,3 +485,6 @@ $RECYCLE.BIN/
 
 # Uploaded files
 WebAPI/wwwroot/media/
+
+# Service account keys
+WebAPI/credentials/*.json

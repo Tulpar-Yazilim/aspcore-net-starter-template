@@ -37,7 +37,7 @@
              Pack="true"
              PackagePath="\"/>
     <Content Include="..\**\*"
-             Exclude="..\template-pack\**;..\nupkg\**;..\publish\**;..\**\*.nupkg;..\publish.sh;..\publish.bat;..\**\bin\**;..\**\obj\**;..\.git\**;..\.github\workflows\build.yml;..\TestResults\**;..\.idea\**;..\.vs\**;..\.vscode\**;..\.claude\**;..\**\*.user;..\**\*.suo;..\**\.DS_Store;..\WebAPI\logs\**;..\WebAPI\media\**;..\WebAPI\wwwroot\media\**">
+             Exclude="..\template-pack\**;..\nupkg\**;..\publish\**;..\**\*.nupkg;..\publish.sh;..\publish.bat;..\**\bin\**;..\**\obj\**;..\.git\**;..\.github\workflows\build.yml;..\TestResults\**;..\.idea\**;..\.vs\**;..\.vscode\**;..\.claude\**;..\**\*.user;..\**\*.suo;..\**\.DS_Store;..\WebAPI\logs\**;..\WebAPI\media\**;..\WebAPI\wwwroot\media\**;..\WebAPI\credentials\*.json">
       <Pack>true</Pack>
       <PackagePath>content\%(RecursiveDir)%(Filename)%(Extension)</PackagePath>
     </Content>

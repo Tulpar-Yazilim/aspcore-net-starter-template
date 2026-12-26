@@ -1,5 +1,6 @@
-﻿using System;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using MailKit.Net.Smtp;
 using MailKit.Security;
 using Microsoft.Extensions.Configuration;
@@ -8,36 +9,27 @@ using MimeKit.Text;
 
 namespace Core.Utilities.Mail;
 
-public class MailManager : IMailService
+public class MailManager(IConfiguration configuration) : IMailService
 {
-    private readonly IConfiguration _configuration;
-
-    public MailManager(IConfiguration configuration)
+    public async Task SendAsync(EmailMessage emailMessage, CancellationToken cancellationToken = default)
     {
-        _configuration = configuration;
-    }
+        var settings = configuration.GetSection("EmailConfiguration").Get<EmailConfiguration>();
 
-    public void Send(EmailMessage emailMessage)
-    {
-        var message = new MimeMessage();
+        using var message = new MimeMessage();
         message.To.AddRange(emailMessage.ToAddresses.Select(x => new MailboxAddress(x.Name, x.Address)));
         message.From.AddRange(emailMessage.FromAddresses.Select(x => new MailboxAddress(x.Name, x.Address)));
-
+        if (message.From.Count == 0) message.From.Add(new MailboxAddress(settings.SenderName, settings.SenderEmail));
         message.Subject = emailMessage.Subject;
+        message.Body = new TextPart(TextFormat.Html) { Text = emailMessage.Content };
 
-
-        var messageBody = string.Format(emailMessage.Subject, emailMessage.Content);
-
-        message.Body = new TextPart(TextFormat.Html)
-        {
-            Text = messageBody
-        };
-        using var emailClient = new SmtpClient();
-        emailClient.Connect(
-            _configuration.GetSection("EmailConfiguration").GetSection("SmtpServer").Value,
-            Convert.ToInt32(_configuration.GetSection("EmailConfiguration").GetSection("SmtpPort").Value),
-            SecureSocketOptions.Auto);
-        emailClient.Send(message);
-        emailClient.Disconnect(true);
+        var security = !settings.UseTls ? SecureSocketOptions.None
+            : settings.SmtpPort == 465 ? SecureSocketOptions.SslOnConnect
+            : SecureSocketOptions.StartTls; // fails rather than sending the password unencrypted
+        using var client = new SmtpClient();
+        await client.ConnectAsync(settings.SmtpServer, settings.SmtpPort, security, cancellationToken);
+        if (!string.IsNullOrEmpty(settings.UserName))
+            await client.AuthenticateAsync(settings.UserName, settings.Password, cancellationToken);
+        await client.SendAsync(message, cancellationToken);
+        await client.DisconnectAsync(true, cancellationToken);
     }
 }

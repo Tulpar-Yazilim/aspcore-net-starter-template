@@ -3,6 +3,8 @@ using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 using Business.Adapters.SmsService;
 using Business.Helpers;
+using Business.Hub;
+using Business.Jobs;
 using Business.Pipeline;
 using Business.Security;
 using Core.Security;
@@ -18,6 +20,7 @@ using Hangfire;
 using Hangfire.InMemory;
 using Hangfire.PostgreSql;
 using Hangfire.SqlServer;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -53,15 +56,19 @@ public class BusinessStartup(IConfiguration configuration, IHostEnvironment host
         services.AddScoped<TranslationService>();
         services.AddScoped<MediaUrls>();
         services.AddScoped<ISignalRClientHelper, SignalRClientHelper>();
+        services.AddSingleton<HubConnections>();
+        services.AddSingleton<IUserIdProvider, UsernameProvider>();
+
+        services.AddSingleton<SessionMaintenanceService>();
+        services.AddHostedService(provider => provider.GetRequiredService<SessionMaintenanceService>());
 
         services.AddTransient<IElasticSearch, ElasticSearchManager>();
         services.AddTransient<IMailService, MailManager>();
-        services.AddTransient<IMessageBrokerHelper, MqQueueHelper>();
-        services.AddTransient<IMessageConsumer, MqConsumerHelper>();
+        services.AddSingleton<IMessageBrokerHelper, MqQueueHelper>();
         services.AddTransient<ISmsService, SmsServiceManager>();
         services.AddScoped<IFirebaseNotificationService, FirebaseNotificationService>();
         services.AddScoped<IExpoNotificationService, ExpoNotificationService>();
-        services.AddScoped<IApplePurchaseValidator, ApplePurchaseValidator>();
+        services.AddHttpClient<IApplePurchaseValidator, ApplePurchaseValidator>();
         services.AddScoped<IGooglePlayValidator, GooglePlayValidator>();
 
         AddHangfire(services);

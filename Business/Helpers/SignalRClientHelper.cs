@@ -9,13 +9,20 @@ namespace Business.Helpers;
 public interface ISignalRClientHelper
 {
     Task SendToAllAsync(string method, object message);
+    /// <summary>Everyone connected except this user.</summary>
+    Task SendToOthersAsync(string username, string method, object message);
+
+    /// <summary>Every device of the user.</summary>
     Task SendToUserAsync(string username, string method, object message);
     Task SendToGroupAsync(string groupName, string method, object message);
     Task AddToGroupAsync(string connectionId, string groupName);
     Task RemoveFromGroupAsync(string connectionId, string groupName);
 }
 
-public class SignalRClientHelper(IHubContext<TulparHub> hubContext, ILogger<SignalRClientHelper> logger)
+public class SignalRClientHelper(
+    IHubContext<TulparHub> hubContext,
+    HubConnections connections,
+    ILogger<SignalRClientHelper> logger)
     : ISignalRClientHelper
 {
     public async Task SendToAllAsync(string method, object message)
@@ -30,22 +37,26 @@ public class SignalRClientHelper(IHubContext<TulparHub> hubContext, ILogger<Sign
         }
     }
 
+    public async Task SendToOthersAsync(string username, string method, object message)
+    {
+        try
+        {
+            await hubContext.Clients.AllExcept(connections.IdsOf(username)).SendAsync(method, message);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "An error occurred while sending message to all except {Username} using method {Method}", username, method);
+        }
+    }
+
     public async Task SendToUserAsync(string username, string method, object message)
     {
         try
         {
-            
             if (string.IsNullOrWhiteSpace(username))
                 return;
 
-            var user = AccountConnectionHelper.GetAccountByUsername(username); 
-            if (user == null)
-                return;
-
-            if (string.IsNullOrWhiteSpace(user.ConnectionId))
-                return;
-
-            await hubContext.Clients.Client(user.ConnectionId).SendAsync(method, message);
+            await hubContext.Clients.User(username).SendAsync(method, message);
         }
         catch (Exception ex)
         {

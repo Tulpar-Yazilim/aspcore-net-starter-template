@@ -74,4 +74,11 @@ public class AuthorizationTests(ApiFixture api)
         Assert.Equal("[redacted]", change.Value.GetProperty("new").GetString());
         Assert.Equal("[redacted]", change.Value.GetProperty("old").GetString());
     }
+
+    [Theory]
+    [InlineData("validate-apple-receipt")]
+    [InlineData("validate-google-receipt")]
+    public Task Receipts_need_a_signed_in_user(string action) => api.NewClient()
+        .PostAsJsonAsync($"/api/in-app-purchase/{action}", new { })
+        .ShouldFailAsync(HttpStatusCode.Unauthorized, "Unauthorized");
 }

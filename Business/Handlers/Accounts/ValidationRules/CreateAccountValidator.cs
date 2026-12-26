@@ -1,4 +1,4 @@
-﻿using Business.Handlers.Accounts.Commands.CreateAccount;
+using Business.Handlers.Accounts.Commands.CreateAccount;
 using Core.Constants;
 using FluentValidation;
 
@@ -9,6 +9,7 @@ public class CreateAccountValidator : AbstractValidator<CreateAccountCommandRequ
     public CreateAccountValidator()
     {
         RuleFor(m => m.Username).NotEmpty().WithMessage(Messages.UsernameEmpty).MaximumLength(250);
+        RuleFor(m => m.AccountType).IsInEnum();
         RuleFor(m => m.Password).Password();
         RuleFor(m => m.ConfirmPassword).Password();
         RuleFor(m => m.Password)

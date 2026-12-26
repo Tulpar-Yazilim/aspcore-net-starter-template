@@ -1,7 +1,9 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Business.Handlers.Accounts.Commands.ChangeAccountStatus;
 using Business.Handlers.Accounts.Commands.ChangePassword;
+using Business.Handlers.Accounts.Commands.CreateAccount;
 using Business.Handlers.Accounts.Commands.DeleteAccount;
 using Business.Handlers.Accounts.Commands.DeleteProfile;
 using Business.Handlers.Accounts.Commands.Login;
@@ -15,8 +17,11 @@ using Business.Handlers.Accounts.Commands.SetupTwoFactor;
 using Business.Handlers.Accounts.Commands.UpdateDeviceInformation;
 using Business.Handlers.Accounts.Commands.UploadProfilePicture;
 using Business.Handlers.Accounts.Commands.VerifyTwoFactor;
+using Business.Handlers.Accounts.Queries.GetAccount;
 using Business.Handlers.Accounts.Queries.GetAccountProfile;
+using Business.Handlers.Accounts.Queries.GetAccounts;
 using Core.Entities.Dtos.Account;
+using Core.Utilities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -109,6 +114,33 @@ public class AccountController : BaseApiController
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [HttpPost("delete-profile")]
     public async Task<IActionResult> DeleteProfile([FromBody] DeleteProfileCommandRequest request, CancellationToken cancellationToken)
+    {
+        await Mediator.Send(request, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>List accounts, newest first (admin)</summary>
+    [HttpGet("get-accounts")]
+    public Task<PagedResult<AccountDto>> GetAccounts([FromQuery] GetAccountsQuery request,
+        CancellationToken cancellationToken) =>
+        Mediator.Send(request, cancellationToken); // named "query", it would swallow ?query= as a prefix
+
+    /// <summary>Get an account with its permissions (admin)</summary>
+    [HttpGet("get-account")]
+    public Task<AccountDetailDto> GetAccount([FromQuery] Guid accountId, CancellationToken cancellationToken) =>
+        Mediator.Send(new GetAccountQuery { AccountId = accountId }, cancellationToken);
+
+    /// <summary>Create a user or admin account (admin)</summary>
+    [HttpPost("create-account")]
+    public Task<CreateAccountCommandResult> CreateAccount([FromBody] CreateAccountCommandRequest request,
+        CancellationToken cancellationToken) =>
+        Mediator.Send(request, cancellationToken);
+
+    /// <summary>Activate or deactivate an account. Deactivating signs it out everywhere (admin).</summary>
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [HttpPost("change-account-status")]
+    public async Task<IActionResult> ChangeAccountStatus([FromBody] ChangeAccountStatusCommandRequest request,
+        CancellationToken cancellationToken)
     {
         await Mediator.Send(request, cancellationToken);
         return NoContent();
