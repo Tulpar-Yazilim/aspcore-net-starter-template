@@ -14,6 +14,11 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # nuget.org trusts this repository, workflow file and environment (Trusted Publishing), so there is no key to renew.
+    environment: production
+    permissions:
+      contents: write # create the release
+      id-token: write # sign in to nuget.org
     
     steps:
       - uses: actions/checkout@v4
@@ -41,16 +46,22 @@ jobs:
           name: nuget-package
           path: nupkg/*.nupkg
       
+      - name: Sign in to NuGet
+        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.publish == 'true'
+        id: nuget
+        uses: NuGet/login@v1
+        with:
+          user: omerakyol
+      
       - name: Publish to NuGet
         if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.publish == 'true'
         run: |
-          NUPKG=$(ls nupkg/*.nupkg | head -1)
-          dotnet nuget push "$NUPKG" \
-            -k ${{ secrets.NUGET_API_KEY }} \
+          dotnet nuget push nupkg/*.nupkg \
+            -k "$NUGET_API_KEY" \
             -s https://api.nuget.org/v3/index.json \
             --skip-duplicate
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
       
       - name: Create Release
         if: startsWith(github.ref, 'refs/tags/v')
