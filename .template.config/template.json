@@ -88,7 +88,8 @@
             "publish.bat",
             "WebAPI/logs/**",
             "WebAPI/media/**",
-            "WebAPI/wwwroot/media/**"
+            "WebAPI/wwwroot/media/**",
+            "WebAPI/credentials/*.json"
           ]
         }
       ]

@@ -95,4 +95,5 @@ curl and similar user agents, so probe the API with `curl -A Mozilla/5.0`. `/liv
 The image listens on 8080 as a non-root user. For each release, first run `dotnet WebAPI.dll migrate`, then start the
 new version. Behind a proxy, list its address in `ForwardedHeaders__KnownProxies__0`; otherwise all clients share the
 proxy's rate limit. Several instances need `ConnectionStrings__Redis`, shared storage for `wwwroot/media`, and a SignalR
-backplane. Google and Firebase service account files go in `WebAPI/credentials`, never in `wwwroot`.
+backplane. Google and Firebase service account files go in `WebAPI/credentials`, named like the `.example` files there, never in
+`wwwroot`. Git, the image and the template package leave them out: mount them at `/app/credentials`.
