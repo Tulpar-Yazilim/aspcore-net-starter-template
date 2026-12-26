@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Core.Constants;
@@ -16,6 +19,7 @@ namespace Business.Security;
 public class CredentialService(AppDbContext db)
 {
     public const int MaxFailedAttempts = 5;
+    public const int RecoveryCodeCount = 10;
     public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
 
     // Compared against when the account does not exist, so both cases take the same time.
@@ -71,9 +75,23 @@ public class CredentialService(AppDbContext db)
         throw new BadRequestException(Messages.PasswordError);
     }
 
-    /// <summary>Each code is accepted once, even when two requests send it at the same time.</summary>
+    /// <summary>Like ConfirmPasswordAsync, for the second factor. Changes the row: reload the account after it.</summary>
+    public async Task ConfirmCodeAsync(Account account, string code, CancellationToken cancellationToken)
+    {
+        if (await TryUseCodeAsync(account, code, cancellationToken)) return;
+
+        await RecordFailureAsync(account.Id, cancellationToken);
+        throw new BadRequestException(Messages.OtpCodeInvalid);
+    }
+
+    /// <summary>
+    /// Takes a code from the authenticator or a recovery code. Each is accepted once, even when two requests send it
+    /// at the same time.
+    /// </summary>
     public async Task<bool> TryUseCodeAsync(Account account, string code, CancellationToken cancellationToken)
     {
+        if (code.Length > 6) return await TryUseRecoveryCodeAsync(account, code, cancellationToken);
+
         var totp = new Totp(Base32Encoding.ToBytes(account.TwoFactorSecretKey));
         if (!totp.VerifyTotp(code, out var step, VerificationWindow.RfcSpecifiedNetworkDelay)) return false;
 
@@ -82,6 +100,33 @@ public class CredentialService(AppDbContext db)
                 .SetProperty(x => x.TwoFactorLastStep, step)
                 .SetProperty(x => x.Last2FaVerifiedAt, DateTime.UtcNow), cancellationToken) == 1;
     }
+
+    /// <summary>Replaces the recovery codes of the account; the caller saves. Returns them for the owner to keep.</summary>
+    public static List<string> IssueRecoveryCodes(Account account)
+    {
+        var codes = Enumerable.Range(0, RecoveryCodeCount)
+            .Select(_ => Base32Encoding.ToString(RandomNumberGenerator.GetBytes(10))) // 80 bits, 16 characters
+            .ToList();
+        account.RecoveryCodes = codes.Select(HashRecoveryCode).ToList();
+        return codes.Select(x => string.Join('-', x.Chunk(4).Select(part => new string(part)))).ToList();
+    }
+
+    private async Task<bool> TryUseRecoveryCodeAsync(Account account, string code, CancellationToken cancellationToken)
+    {
+        var hash = HashRecoveryCode(code);
+        var count = account.RecoveryCodes.Count;
+        var left = account.RecoveryCodes.Where(x => x != hash).ToList();
+        // The count makes sure that two codes used at once cannot bring each other back.
+        return await db.Accounts
+            .Where(x => x.Id == account.Id && x.RecoveryCodes.Contains(hash) && x.RecoveryCodes.Count == count)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(x => x.RecoveryCodes, left)
+                .SetProperty(x => x.Last2FaVerifiedAt, DateTime.UtcNow), cancellationToken) == 1;
+    }
+
+    // A plain hash is enough: unlike a password, 80 random bits cannot be guessed from it.
+    private static string HashRecoveryCode(string code) => Convert.ToHexString(SHA256.HashData(
+        Encoding.UTF8.GetBytes(code.Replace("-", "").Replace(" ", "").ToUpperInvariant())));
 
     // ponytail: the lock is per account, so someone who knows a username can keep its owner locked out (the "auth"
     // rate limit slows that down). Track failures per account + IP if it becomes a problem.

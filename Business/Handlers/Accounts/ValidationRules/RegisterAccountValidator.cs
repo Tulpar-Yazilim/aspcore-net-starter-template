@@ -1,4 +1,4 @@
-﻿using Business.Handlers.Accounts.Commands.Register;
+using Business.Handlers.Accounts.Commands.Register;
 using Core.Constants;
 using FluentValidation;
 
@@ -12,6 +12,7 @@ public class RegisterAccountValidator : AbstractValidator<RegisterCommandRequest
             .NotEmpty().WithMessage(Messages.UsernameEmpty).MaximumLength(250)
             .Matches("^[A-Za-z0-9_-]+$") 
             .WithMessage(Messages.InvalidUsername); 
+        RuleFor(m => m.Email).Email().When(m => !string.IsNullOrEmpty(m.Email));
         RuleFor(m => m.Password).Password();
         RuleFor(m => m.ConfirmPassword).Password();
         RuleFor(m => m.Password)

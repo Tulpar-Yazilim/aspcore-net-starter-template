@@ -15,7 +15,11 @@ public class Account : BaseEntity
     /// <summary>BCrypt hash.</summary>
     [Required, NotAudited] public string Password { get; set; }
 
-    [EmailAddress] public string Email { get; set; }
+    /// <summary>Always confirmed: AccountLinkService stores it only after its owner opened a mailed link.</summary>
+    [EmailAddress, StringLength(250)] public string Email { get; set; }
+
+    /// <summary>Limits how often someone else can have a reset mail sent.</summary>
+    public DateTime? PasswordResetSentAt { get; set; }
 
     [Phone] public string Phone { get; set; }
 
@@ -43,6 +47,17 @@ public class Account : BaseEntity
 
     public DateTime? Last2FaVerifiedAt { get; set; }
 
+    /// <summary>SHA-256 of the unused codes that replace a lost authenticator.</summary>
+    [NotAudited] public List<string> RecoveryCodes { get; set; } = [];
+
     public int FailedLoginAttempts { get; set; }
     public DateTime? LockedUntil { get; set; }
+
+    public void RemoveTwoFactor()
+    {
+        TwoFactorEnabled = false;
+        TwoFactorSecretKey = null;
+        Last2FaVerifiedAt = null;
+        RecoveryCodes = [];
+    }
 }

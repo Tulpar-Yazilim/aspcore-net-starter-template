@@ -45,6 +45,7 @@ public class BusinessStartup(IConfiguration configuration, IHostEnvironment host
         services.AddSingleton<JwtHelper>();
         services.AddScoped<SessionService>();
         services.AddScoped<CredentialService>();
+        services.AddScoped<AccountLinkService>();
 
         // In-memory by default. With a Redis connection string, instances share a second level through it.
         services.AddHybridCache();
@@ -59,6 +60,8 @@ public class BusinessStartup(IConfiguration configuration, IHostEnvironment host
         services.AddSingleton<HubConnections>();
         services.AddSingleton<IUserIdProvider, UsernameProvider>();
 
+        services.AddSingleton<BackgroundQueue>();
+        services.AddHostedService(provider => provider.GetRequiredService<BackgroundQueue>());
         services.AddSingleton<SessionMaintenanceService>();
         services.AddHostedService(provider => provider.GetRequiredService<SessionMaintenanceService>());
 

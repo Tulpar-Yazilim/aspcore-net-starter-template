@@ -2,14 +2,19 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Business.Handlers.Accounts.Commands.ChangeAccountStatus;
+using Business.Handlers.Accounts.Commands.ChangeEmail;
 using Business.Handlers.Accounts.Commands.ChangePassword;
+using Business.Handlers.Accounts.Commands.ConfirmEmail;
 using Business.Handlers.Accounts.Commands.CreateAccount;
 using Business.Handlers.Accounts.Commands.DeleteAccount;
 using Business.Handlers.Accounts.Commands.DeleteProfile;
+using Business.Handlers.Accounts.Commands.DisableTwoFactor;
+using Business.Handlers.Accounts.Commands.ForgotPassword;
 using Business.Handlers.Accounts.Commands.Login;
 using Business.Handlers.Accounts.Commands.Logout;
 using Business.Handlers.Accounts.Commands.RefreshToken;
 using Business.Handlers.Accounts.Commands.Register;
+using Business.Handlers.Accounts.Commands.ResetForgottenPassword;
 using Business.Handlers.Accounts.Commands.ResetPassword;
 using Business.Handlers.Accounts.Commands.ResetTwoFactor;
 using Business.Handlers.Accounts.Commands.SetPermissions;
@@ -53,6 +58,49 @@ public class AccountController : BaseApiController
     public Task<RefreshTokenCommandResult> RefreshToken([FromBody] RefreshTokenCommandRequest request, CancellationToken cancellationToken) =>
         Mediator.Send(request, cancellationToken);
 
+    /// <summary>Mail a link to choose a new password. Succeeds for unknown addresses too.</summary>
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [HttpPost("forgot-password")]
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordCommandRequest request, CancellationToken cancellationToken)
+    {
+        await Mediator.Send(request, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Choose a new password with the token from the mailed link. Signs out everywhere.</summary>
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [HttpPost("reset-forgotten-password")]
+    public async Task<IActionResult> ResetForgottenPassword([FromBody] ResetForgottenPasswordCommandRequest request, CancellationToken cancellationToken)
+    {
+        await Mediator.Send(request, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Mail a confirmation link to a new address. The old one stays until it is opened.</summary>
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [HttpPost("change-email")]
+    public async Task<IActionResult> ChangeEmail([FromBody] ChangeEmailCommandRequest request, CancellationToken cancellationToken)
+    {
+        await Mediator.Send(request, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Store the address the mailed link was sent to</summary>
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [HttpPost("confirm-email")]
+    public async Task<IActionResult> ConfirmEmail([FromBody] ConfirmEmailCommandRequest request, CancellationToken cancellationToken)
+    {
+        await Mediator.Send(request, cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>End the current session</summary>
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [HttpPost("logout")]
@@ -68,11 +116,17 @@ public class AccountController : BaseApiController
     public Task<SetupTwoFactorCommandResult> SetupTwoFactor([FromBody] SetupTwoFactorCommandRequest request, CancellationToken cancellationToken) =>
         Mediator.Send(request, cancellationToken);
 
-    /// <summary>Turn two-factor authentication on with a code from the authenticator</summary>
+    /// <summary>Turn two-factor authentication on with a code from the authenticator. Returns the recovery codes.</summary>
+    [EnableRateLimiting(RateLimitPolicies.Auth)]
+    [HttpPost("verify-two-factor")]
+    public Task<VerifyTwoFactorCommandResult> VerifyTwoFactor([FromBody] VerifyTwoFactorCommandRequest request, CancellationToken cancellationToken) =>
+        Mediator.Send(request, cancellationToken);
+
+    /// <summary>Turn two-factor authentication off, with the password and a code or recovery code</summary>
     [EnableRateLimiting(RateLimitPolicies.Auth)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [HttpPost("verify-two-factor")]
-    public async Task<IActionResult> VerifyTwoFactor([FromBody] VerifyTwoFactorCommandRequest request, CancellationToken cancellationToken)
+    [HttpPost("disable-two-factor")]
+    public async Task<IActionResult> DisableTwoFactor([FromBody] DisableTwoFactorCommandRequest request, CancellationToken cancellationToken)
     {
         await Mediator.Send(request, cancellationToken);
         return NoContent();

@@ -10,9 +10,10 @@ using System.Threading;
 namespace Business.Handlers.Accounts.Commands.VerifyTwoFactor;
 
 public class VerifyTwoFactorCommandHandler(AppDbContext db, CurrentUser user, CredentialService credentials)
-    : IRequestHandler<VerifyTwoFactorCommandRequest>
+    : IRequestHandler<VerifyTwoFactorCommandRequest, VerifyTwoFactorCommandResult>
 {
-    public async Task Handle(VerifyTwoFactorCommandRequest request, CancellationToken cancellationToken)
+    public async Task<VerifyTwoFactorCommandResult> Handle(VerifyTwoFactorCommandRequest request,
+        CancellationToken cancellationToken)
     {
         var account = await db.Accounts.GetOrThrowAsync(user.Id, cancellationToken);
         if (account.TwoFactorEnabled) throw new ConflictException(Messages.TwoFactorAlreadyEnabled);
@@ -22,6 +23,8 @@ public class VerifyTwoFactorCommandHandler(AppDbContext db, CurrentUser user, Cr
 
         await db.Entry(account).ReloadAsync(cancellationToken); // TryUseCodeAsync changed the row
         account.TwoFactorEnabled = true;
+        var codes = CredentialService.IssueRecoveryCodes(account);
         await db.SaveChangesAsync(cancellationToken);
+        return new VerifyTwoFactorCommandResult { RecoveryCodes = codes };
     }
 }

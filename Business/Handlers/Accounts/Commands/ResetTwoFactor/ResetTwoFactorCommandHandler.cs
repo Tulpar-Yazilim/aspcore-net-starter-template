@@ -12,9 +12,7 @@ public class ResetTwoFactorCommandHandler(AppDbContext db, SessionService sessio
     public async Task Handle(ResetTwoFactorCommandRequest request, CancellationToken cancellationToken)
     {
         var account = await db.Accounts.GetOrThrowAsync(request.AccountId, cancellationToken);
-        account.TwoFactorEnabled = false;
-        account.TwoFactorSecretKey = null;
-        account.Last2FaVerifiedAt = null;
+        account.RemoveTwoFactor();
         await sessions.RevokeAllAsync(account.Id, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }

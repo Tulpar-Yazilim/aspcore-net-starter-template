@@ -30,11 +30,13 @@ public class ConventionTests(ApiFixture api)
         string[] expected =
         [
             // Anonymous
-            "LoginCommandRequest", "RefreshTokenCommandRequest", "RegisterCommandRequest",
+            "LoginCommandRequest", "RefreshTokenCommandRequest", "RegisterCommandRequest", "ForgotPasswordCommandRequest",
+            "ResetForgottenPasswordCommandRequest", "ConfirmEmailCommandRequest",
             // Only ask the store about a purchase, and grant nothing
             "ValidateAppleReceiptCommandRequest", "ValidateGoogleReceiptCommandRequest",
             // Act on the caller's own account only
-            "AccountSettingsCommandRequest", "ChangeLanguageCommandRequest", "ChangePasswordCommandRequest",
+            "AccountSettingsCommandRequest", "ChangeEmailCommandRequest", "DisableTwoFactorCommandRequest",
+            "ChangeLanguageCommandRequest", "ChangePasswordCommandRequest",
             "DeleteProfileCommandRequest", "GetAccountProfileQuery", "LogoutCommandRequest",
             "RegisterFirebaseTokenCommandRequest", "SetupTwoFactorCommandRequest",
             "UpdateDeviceInformationCommandRequest", "UploadProfilePictureCommandRequest",
@@ -58,7 +60,8 @@ public class ConventionTests(ApiFixture api)
     {
         string[] expected =
         [
-            "AccountController.Login", "AccountController.RefreshToken", "AccountController.Register"
+            "AccountController.Login", "AccountController.RefreshToken", "AccountController.Register",
+            "AccountController.ForgotPassword", "AccountController.ResetForgottenPassword", "AccountController.ConfirmEmail"
         ];
         var actual = typeof(BaseApiController).Assembly.GetTypes()
             .Where(t => typeof(ControllerBase).IsAssignableFrom(t))
