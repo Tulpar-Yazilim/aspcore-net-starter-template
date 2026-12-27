@@ -5,7 +5,7 @@
     contains .template.config/template.json) into an installable template package.
 
       dotnet pack template-pack/Tulpar.AspCore.Templates.csproj -o ./nupkg
-      dotnet new install ./nupkg/Tulpar.AspCore.Templates.2.0.0.nupkg
+      dotnet new install ./nupkg/Tulpar.AspCore.Templates.2.1.0.nupkg
 
     This project is intentionally NOT part of TulparSoftwareStarter.sln.
   -->
@@ -13,7 +13,7 @@
   <PropertyGroup>
     <PackageType>Template</PackageType>
     <PackageId>Tulpar.AspCore.Templates</PackageId>
-    <PackageVersion>2.0.0</PackageVersion>
+    <PackageVersion>2.1.0</PackageVersion>
     <Title>Tulpar ASP.NET Core Starter Templates</Title>
     <Authors>Tulpar Yazilim</Authors>
     <Description>Layered ASP.NET Core Web API starter (CQRS/MediatR, PostgreSQL/EF Core, problem+json errors, JWT sessions with 2FA, permissions, audit log, Hangfire, SignalR, OpenAPI/Scalar, integration tests).</Description>

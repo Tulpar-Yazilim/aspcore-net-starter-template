@@ -7,6 +7,7 @@ A **layered CQRS Web API template** for .NET 11+, featuring:
 - **PostgreSQL + EF Core**: migrations, soft delete, optimistic concurrency and an audit log
 - **One error format**: `application/problem+json` with stable codes, translated texts and a correlation id
 - **Sign-in**: JWT with revocable sessions, rotating refresh tokens, two-factor authentication with recovery codes, password reset by mail, lockout and permissions
+- **Security**: attacks logged with account and address, encrypted authenticator secrets, security headers; outside Development the app refuses to start without its secrets
 - **Hangfire**: scheduled jobs (PostgreSQL, SQL Server or in-memory storage)
 - **SignalR**, **OpenAPI/Scalar**, **rate limiting**, health checks, non-root Docker image
 - **OpenTelemetry**: traces, metrics and logs once a collector is configured

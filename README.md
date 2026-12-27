@@ -29,7 +29,7 @@ dotnet new install .
 Or install a packaged version (see *Packaging* below):
 
 ```bash
-dotnet new install ./nupkg/Tulpar.AspCore.Templates.2.0.0.nupkg
+dotnet new install ./nupkg/Tulpar.AspCore.Templates.2.1.0.nupkg
 ```
 
 ## Create a project
