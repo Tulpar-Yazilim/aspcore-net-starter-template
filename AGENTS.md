@@ -70,6 +70,9 @@ lists with `ToPagedAsync`.
 **Identity.** Get the caller from `CurrentUser`, never from the request body. Role and permissions are read from the
 database on every request, so do not put them in the token. New permissions are constants in `Core/Security/Permissions`.
 Whatever takes access away from an account must call `SessionService.RevokeAllAsync` before saving.
+Report signs of an attack with `SecurityLog`: rejected credentials, a locked account and a reused refresh token are
+logged with account and IP address. Nobody is told unless you set alerts on its `SecurityEvent` field.
+Encrypt secrets the API must read again with `SecretProtector`; hash all others.
 
 `Account.Email` is always a confirmed address: only `AccountLinkService` may lead to a change of it. Its links die when
 the password or address changes. A mailbox replaces the password but never the second factor.
@@ -98,8 +101,10 @@ closes connections within 30 seconds after their session ends and deletes expire
 **Cache.** Use `HybridCache` inside a handler, after authorization, and put everything the result depends on in the key.
 
 **Configuration.** `appsettings.json` holds no secrets. `appsettings.Development.json` works with `docker-compose.yml`
-as it is. Elsewhere set `ConnectionStrings__Postgres` and `TokenOptions__SecurityKey`; without them the app refuses to
-start (`SecretsGuard`). Extend the guard with every new required secret.
+as it is. Elsewhere set `ConnectionStrings__Postgres`, `TokenOptions__SecurityKey` and `Encryption__Key`; without them
+the app refuses to start (`SecretsGuard`). Extend the guard with every new required secret. The token key can be replaced
+at any time (it signs everyone out); replacing the encryption key makes stored authenticator secrets unreadable.
+The API document and Scalar are served in Development only.
 
 **Middleware order** in `WebAPI/Startup.cs` is deliberate; the comments there say why. `SecurityBlockMiddleware` rejects
 curl and similar user agents, so probe the API with `curl -A Mozilla/5.0`. `/live` and `/ready` are exempt.

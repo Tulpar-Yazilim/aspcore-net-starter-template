@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Text;
-using Core.Utilities.Security.Jwt;
 using Core.Utilities.TaskScheduler.Hangfire.Models;
 using Microsoft.Extensions.Configuration;
 
@@ -15,10 +14,13 @@ public static class SecretsGuard
     {
         var problems = new List<string>();
 
-        var key = configuration.GetSection("TokenOptions").Get<TokenOptions>()?.SecurityKey ?? "";
-        if (Encoding.UTF8.GetByteCount(key) < 32 || key.StartsWith(DevelopmentKeyPrefix))
-            problems.Add("TokenOptions__SecurityKey must be a random value of at least 32 characters " +
-                         "(openssl rand -base64 48).");
+        foreach (var name in new[] { "TokenOptions:SecurityKey", "Encryption:Key" })
+        {
+            var key = configuration[name] ?? "";
+            if (Encoding.UTF8.GetByteCount(key) < 32 || key.StartsWith(DevelopmentKeyPrefix))
+                problems.Add($"{name.Replace(":", "__")} must be a random value of at least 32 characters " +
+                             "(openssl rand -base64 48).");
+        }
 
         if (string.IsNullOrWhiteSpace(configuration.GetConnectionString("Postgres")))
             problems.Add("ConnectionStrings__Postgres is empty.");

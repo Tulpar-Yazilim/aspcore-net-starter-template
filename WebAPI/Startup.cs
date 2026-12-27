@@ -194,6 +194,22 @@ public class Startup(IConfiguration configuration, IHostEnvironment hostEnvironm
         // so forwarded headers cannot be spoofed by arbitrary clients.
         app.UseForwardedHeaders();
 
+        if (!env.IsDevelopment()) app.UseHsts();
+        app.Use((context, next) =>
+        {
+            context.Response.OnStarting(() => // the exception handler clears headers that are set earlier
+            {
+                var headers = context.Response.Headers;
+                headers.XContentTypeOptions = "nosniff";
+                headers["Referrer-Policy"] = "no-referrer";
+                headers.ContentSecurityPolicy = headers.ContentSecurityPolicy.Count > 0
+                    ? headers.ContentSecurityPolicy // uploaded files have a stricter one
+                    : "frame-ancestors 'none'";
+                return Task.CompletedTask;
+            });
+            return next();
+        });
+
         // Before everything that rejects requests: probes must work without HTTPS, a browser user agent or a quota.
         app.UseHealthChecks("/live", new HealthCheckOptions { Predicate = _ => false }); // the process responds
         app.UseHealthChecks("/ready"); // and reaches its database
@@ -232,14 +248,11 @@ public class Startup(IConfiguration configuration, IHostEnvironment hostEnvironm
         CultureInfo.DefaultThreadCurrentCulture = cultureInfo;
         CultureInfo.DefaultThreadCurrentUICulture = cultureInfo;
 
-        // Serve static files (incl. user-uploaded /media) with anti-sniffing
-        // headers so the browser will not reinterpret/execute uploaded content
-        // (defence-in-depth for stored-content XSS).
+        // User-uploaded /media: the browser must not execute it (defence-in-depth for stored-content XSS).
         app.UseStaticFiles(new StaticFileOptions
         {
             OnPrepareResponse = ctx =>
             {
-                ctx.Context.Response.Headers["X-Content-Type-Options"] = "nosniff";
                 ctx.Context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
             }
         });
@@ -264,8 +277,11 @@ public class Startup(IConfiguration configuration, IHostEnvironment hostEnvironm
  
         app.UseEndpoints(endpoints =>
         {
-            endpoints.MapOpenApi();
-            endpoints.MapScalarApiReference();
+            if (env.IsDevelopment()) // elsewhere it would only show strangers what there is to attack
+            {
+                endpoints.MapOpenApi();
+                endpoints.MapScalarApiReference();
+            }
 
             endpoints.MapControllers();
             endpoints.MapHub<TulparHub>(HubPath, options => options.CloseOnAuthenticationExpiration = true);

@@ -36,7 +36,7 @@ public class Account : BaseEntity
     /// <summary>True once the owner has confirmed the secret with a code. Only then does login ask for one.</summary>
     public bool TwoFactorEnabled { get; set; }
 
-    /// <summary>Authenticator base32 secret.</summary>
+    /// <summary>Authenticator secret, encrypted by SecretProtector.</summary>
     [NotAudited] public string TwoFactorSecretKey { get; set; }
 
     /// <summary>The last accepted time step, so a code works only once.</summary>

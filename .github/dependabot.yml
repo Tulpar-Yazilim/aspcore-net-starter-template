@@ -1,4 +1,5 @@
-# Weekly pull requests for outdated packages. Security fixes come at once.
+# Weekly pull requests for outdated packages. Security fixes come at once if "Dependabot security
+# updates" is on in the repository settings.
 version: 2
 updates:
   - package-ecosystem: nuget

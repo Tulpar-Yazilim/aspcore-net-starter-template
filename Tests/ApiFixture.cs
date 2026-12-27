@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Business.Security;
 using Core.Entities.Concrete;
 using Core.Enums;
 using Core.Utilities.Mail;
@@ -21,6 +22,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Testcontainers.PostgreSql;
 using Xunit;
 
@@ -38,6 +40,9 @@ public sealed class ApiFixture : WebApplicationFactory<WebAPI.Startup>, IAsyncLi
 
     /// <summary>Every mail the API sent.</summary>
     public Mailbox Mails { get; } = new();
+
+    /// <summary>What SecurityLog wrote.</summary>
+    public SecurityEventLog SecurityEvents { get; } = new();
 
     public async ValueTask InitializeAsync()
     {
@@ -63,7 +68,7 @@ public sealed class ApiFixture : WebApplicationFactory<WebAPI.Startup>, IAsyncLi
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
-        builder.ConfigureLogging(logging => logging.ClearProviders());
+        builder.ConfigureLogging(logging => logging.ClearProviders().AddProvider(SecurityEvents));
         builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(new Dictionary<string, string>
         {
             ["ConnectionStrings:Postgres"] = _postgres.GetConnectionString()
@@ -85,6 +90,8 @@ public sealed class ApiFixture : WebApplicationFactory<WebAPI.Startup>, IAsyncLi
         client.DefaultRequestHeaders.Add(IpHeader, $"10.0.{n / 256}.{n % 256}");
         return client;
     }
+
+    public static string IpOf(HttpClient client) => client.DefaultRequestHeaders.GetValues(IpHeader).Single();
 
     /// <summary>Stores an account directly and returns it with a client that is logged in as it.</summary>
     public async Task<(HttpClient Client, Account Account)> LoginAsync(AccountType type = AccountType.User)
@@ -140,6 +147,31 @@ public sealed class ApiFixture : WebApplicationFactory<WebAPI.Startup>, IAsyncLi
             Assert.Equal(count, mails.Length);
             return Regex.Match(mails[^1].Content, "token=([^\"&]+)\"").Groups[1].Value;
         }
+    }
+
+    public sealed record SecurityEvent(string Event, Guid? AccountId, string ClientIp, string Text);
+
+    public sealed class SecurityEventLog : ILoggerProvider, ILogger
+    {
+        private readonly ConcurrentQueue<SecurityEvent> _events = [];
+
+        public List<SecurityEvent> Of(Guid accountId) => _events.Where(x => x.AccountId == accountId).ToList();
+        public List<SecurityEvent> From(string clientIp) => _events.Where(x => x.ClientIp == clientIp).ToList();
+
+        public ILogger CreateLogger(string category) =>
+            category == typeof(SecurityLog).FullName ? this : NullLogger.Instance;
+
+        public void Log<TState>(LogLevel level, EventId id, TState state, Exception exception,
+            Func<TState, Exception, string> formatter)
+        {
+            var fields = ((IEnumerable<KeyValuePair<string, object>>)state).ToDictionary(x => x.Key, x => x.Value);
+            _events.Enqueue(new SecurityEvent((string)fields["SecurityEvent"], (Guid?)fields["AccountId"],
+                (string)fields["ClientIp"], formatter(state, exception)));
+        }
+
+        public bool IsEnabled(LogLevel level) => true;
+        public IDisposable BeginScope<TState>(TState state) => null;
+        public void Dispose() { }
     }
 
     private sealed class ClientIpFilter : IStartupFilter

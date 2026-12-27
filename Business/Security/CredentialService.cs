@@ -16,7 +16,7 @@ using OtpNet;
 namespace Business.Security;
 
 /// <summary>Checks passwords and authenticator codes, and locks an account after repeated failures.</summary>
-public class CredentialService(AppDbContext db)
+public class CredentialService(AppDbContext db, SecretProtector secrets, SecurityLog security)
 {
     public const int MaxFailedAttempts = 5;
     public const int RecoveryCodeCount = 10;
@@ -39,7 +39,10 @@ public class CredentialService(AppDbContext db)
 
         var passwordMatches = BCrypt.Net.BCrypt.Verify(password, account?.Password ?? DummyHash);
         if (account == null || account.LockedUntil > DateTime.UtcNow)
+        {
+            security.Write(SecurityLog.CredentialsRejected, account?.Id);
             throw new UnauthorizedException(Messages.InvalidCredentials);
+        }
 
         if (!passwordMatches)
         {
@@ -68,7 +71,12 @@ public class CredentialService(AppDbContext db)
     /// <summary>For a signed-in owner confirming a sensitive action. Failures count towards the lockout too.</summary>
     public async Task ConfirmPasswordAsync(Account account, string password, CancellationToken cancellationToken)
     {
-        if (account.LockedUntil > DateTime.UtcNow) throw new BadRequestException(Messages.PasswordError);
+        if (account.LockedUntil > DateTime.UtcNow)
+        {
+            security.Write(SecurityLog.CredentialsRejected, account.Id);
+            throw new BadRequestException(Messages.PasswordError);
+        }
+
         if (BCrypt.Net.BCrypt.Verify(password, account.Password)) return;
 
         await RecordFailureAsync(account.Id, cancellationToken);
@@ -92,7 +100,7 @@ public class CredentialService(AppDbContext db)
     {
         if (code.Length > 6) return await TryUseRecoveryCodeAsync(account, code, cancellationToken);
 
-        var totp = new Totp(Base32Encoding.ToBytes(account.TwoFactorSecretKey));
+        var totp = new Totp(Base32Encoding.ToBytes(secrets.Unprotect(account.TwoFactorSecretKey, account.Id)));
         if (!totp.VerifyTotp(code, out var step, VerificationWindow.RfcSpecifiedNetworkDelay)) return false;
 
         return await db.Accounts.Where(x => x.Id == account.Id && x.TwoFactorLastStep < step)
@@ -130,13 +138,18 @@ public class CredentialService(AppDbContext db)
 
     // ponytail: the lock is per account, so someone who knows a username can keep its owner locked out (the "auth"
     // rate limit slows that down). Track failures per account + IP if it becomes a problem.
-    private Task RecordFailureAsync(Guid accountId, CancellationToken cancellationToken)
+    private async Task RecordFailureAsync(Guid accountId, CancellationToken cancellationToken)
     {
         DateTime? lockUntil = DateTime.UtcNow.Add(LockoutDuration);
-        return db.Accounts.Where(x => x.Id == accountId).ExecuteUpdateAsync(set => set
+        await db.Accounts.Where(x => x.Id == accountId).ExecuteUpdateAsync(set => set
             .SetProperty(x => x.LockedUntil,
                 x => x.FailedLoginAttempts + 1 >= MaxFailedAttempts ? lockUntil : x.LockedUntil)
             .SetProperty(x => x.FailedLoginAttempts,
                 x => x.FailedLoginAttempts + 1 >= MaxFailedAttempts ? 0 : x.FailedLoginAttempts + 1), cancellationToken);
+
+        // Asked of the database: of several attempts at once, any could have been the one that locked the account.
+        var locked = await db.Accounts.AnyAsync(x => x.Id == accountId && x.LockedUntil > DateTime.UtcNow,
+            cancellationToken);
+        security.Write(locked ? SecurityLog.AccountLocked : SecurityLog.CredentialsRejected, accountId);
     }
 }

@@ -49,6 +49,8 @@ public class BusinessStartup(IConfiguration configuration, IHostEnvironment host
         services.AddSingleton<JwtHelper>();
         services.AddScoped<SessionService>();
         services.AddScoped<CredentialService>();
+        services.AddScoped<SecurityLog>();
+        services.AddSingleton<SecretProtector>();
         services.AddScoped<AccountLinkService>();
 
         // In-memory by default. With a Redis connection string, instances share a second level through it.
