@@ -16,11 +16,15 @@ public class SecretsGuardTests
     [InlineData(GoodKey, "", "false", "", 1)]
     [InlineData(GoodKey, "Host=db", "true", "", 1)]
     [InlineData(GoodKey, "Host=db", "true", "x", 0)]
-    public void Names_every_missing_secret(string key, string postgres, string jobs, string dashboard, int expected)
+    [InlineData(GoodKey, "Host=db", "false", "", 1, "")]
+    [InlineData(GoodKey, "Host=db", "false", "", 1, "local-development-only-encryption-key-do-not-use")]
+    public void Names_every_missing_secret(string key, string postgres, string jobs, string dashboard, int expected,
+        string encryption = GoodKey)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string>
         {
             ["TokenOptions:SecurityKey"] = key,
+            ["Encryption:Key"] = encryption,
             ["ConnectionStrings:Postgres"] = postgres,
             ["TaskSchedulerOptions:Enabled"] = jobs,
             ["TaskSchedulerOptions:Username"] = dashboard,

@@ -12,7 +12,11 @@ using System;
 
 namespace Business.Handlers.Accounts.Commands.SetupTwoFactor;
 
-public class SetupTwoFactorCommandHandler(AppDbContext db, CurrentUser user, CredentialService credentials)
+public class SetupTwoFactorCommandHandler(
+    AppDbContext db,
+    CurrentUser user,
+    CredentialService credentials,
+    SecretProtector secrets)
     : IRequestHandler<SetupTwoFactorCommandRequest, SetupTwoFactorCommandResult>
 {
     public async Task<SetupTwoFactorCommandResult> Handle(SetupTwoFactorCommandRequest request, CancellationToken cancellationToken)
@@ -22,16 +26,17 @@ public class SetupTwoFactorCommandHandler(AppDbContext db, CurrentUser user, Cre
         // Never show the secret of an active authenticator again: whoever sees it can copy the second factor.
         if (account.TwoFactorEnabled) throw new ConflictException(Messages.TwoFactorAlreadyEnabled);
 
-        account.TwoFactorSecretKey = Base32Encoding.ToString(KeyGeneration.GenerateRandomKey(20)); // 160-bit
+        var secret = Base32Encoding.ToString(KeyGeneration.GenerateRandomKey(20)); // 160-bit
+        account.TwoFactorSecretKey = secrets.Protect(secret, account.Id);
         await db.SaveChangesAsync(cancellationToken);
 
         var issuer = Uri.EscapeDataString(GlobalConfig.ApplicationName);
         var url = $"otpauth://totp/{issuer}:{Uri.EscapeDataString(account.Username)}" +
-                  $"?secret={account.TwoFactorSecretKey}&issuer={issuer}";
+                  $"?secret={secret}&issuer={issuer}";
         return new SetupTwoFactorCommandResult
         {
             QrCode = QrCodeHelper.GenerateQrCodeBase64(url),
-            SecretKey = account.TwoFactorSecretKey
+            SecretKey = secret
         };
     }
 }

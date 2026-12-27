@@ -28,6 +28,7 @@ public class CurrentUser(IHttpContextAccessor accessor)
     public string? Username => User?.FindFirst(TokenClaims.Username)?.Value;
     public bool IsAdmin => IsAuthenticated && User!.IsInRole(nameof(AccountType.Admin));
     public string? CorrelationId => accessor.HttpContext?.TraceIdentifier;
+    public string? ClientIp => accessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
 
     public bool Has(string permission) =>
         IsAdmin || (IsAuthenticated && User!.HasClaim(TokenClaims.Permission, permission));

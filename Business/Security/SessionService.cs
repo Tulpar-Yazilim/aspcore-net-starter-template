@@ -15,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Business.Security;
 
 /// <summary>Issues, refreshes and revokes sessions. Access tokens are checked against them on every request.</summary>
-public class SessionService(AppDbContext db, JwtHelper jwt)
+public class SessionService(AppDbContext db, JwtHelper jwt, SecurityLog security)
 {
     /// <summary>Adds the session to the context; the caller saves.</summary>
     public AccessToken Start(Account account)
@@ -55,6 +55,7 @@ public class SessionService(AppDbContext db, JwtHelper jwt)
 
         // An already used token: either it was stolen or its owner's was. End the session for both.
         await RevokeAsync(session.Id, cancellationToken);
+        security.Write(SecurityLog.RefreshTokenReused, session.AccountId);
         throw new UnauthorizedException(Messages.RefreshTokenInvalid);
     }
 
